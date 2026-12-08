@@ -3,6 +3,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Any
+from contextvars import ContextVar
+import hashlib
 import json
 import sqlite3
 import os
@@ -27,7 +29,11 @@ except ImportError:
     def verify_pass(p: str, h: str) -> bool:
         return hmac.compare_digest(hash_pass(p), h)
 
-app = FastAPI(title="MyKaBo")
+import mcp_http
+import oauth
+
+# The lifespan runs the MCP session managers alongside the app (no-op without `mcp`).
+app = FastAPI(title="MyKaBo", lifespan=mcp_http.lifespan)
 
 # ─── CORS ─────────────────────────────────────────────────────────────────────
 _ALLOWED_ORIGINS = [o.strip() for o in
@@ -79,7 +85,54 @@ def create_session(remember: bool = False) -> tuple[str, int]:
     conn.close()
     return tok, ttl
 
-def require_auth(session: Optional[str] = Cookie(default=None)) -> str:
+# ─── ACCESS TOKENS (assistant MCP) ────────────────────────────────────────────
+# A token lets an assistant (Claude over MCP) act on the board, or only read it.
+# It is sent as `Authorization: Bearer mkb_…`; only its SHA-256 is stored.
+TOKEN_PREFIX = "mkb_"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+def _hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+def create_api_token(name: str, read_only: bool = False) -> tuple[dict, str]:
+    """Returns (public info, raw token). The raw token is never stored."""
+    raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    info = {"id": secrets.token_urlsafe(8), "name": name, "read_only": read_only,
+            "created_at": datetime.now(timezone.utc).isoformat(), "last_used": None}
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO api_tokens (id, name, token_hash, read_only, created_at) VALUES (?,?,?,?,?)",
+        (info["id"], name, _hash_token(raw), int(read_only), info["created_at"]),
+    )
+    conn.commit()
+    conn.close()
+    return info, raw
+
+def token_info(raw: str) -> Optional[dict]:
+    """The token's record (and `last_used` refreshed), or None if unknown."""
+    if not raw.startswith(TOKEN_PREFIX):
+        return None
+    conn = get_db()
+    row = conn.execute("SELECT id, read_only FROM api_tokens WHERE token_hash = ?",
+                       (_hash_token(raw),)).fetchone()
+    if row:
+        conn.execute("UPDATE api_tokens SET last_used = ? WHERE id = ?",
+                     (datetime.now(timezone.utc).isoformat(), row["id"]))
+        conn.commit()
+    conn.close()
+    return {"id": row["id"], "read_only": bool(row["read_only"])} if row else None
+
+def require_auth(request: Request, session: Optional[str] = Cookie(default=None)) -> str:
+    request.state.via_token = False
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        tok = token_info(header[7:].strip())
+        if not tok:
+            raise HTTPException(401, "Jeton d'accès invalide ou révoqué")
+        if tok["read_only"] and request.method not in SAFE_METHODS:
+            raise HTTPException(403, "Jeton en lecture seule : modification impossible.")
+        request.state.via_token = True
+        return "token:" + tok["id"]
     if not session:
         raise HTTPException(401, "Non authentifié")
     conn = get_db()
@@ -95,6 +148,13 @@ def require_auth(session: Optional[str] = Cookie(default=None)) -> str:
         conn.commit()
         conn.close()
         raise HTTPException(401, "Session expirée")
+    return session
+
+def require_session(request: Request, session: str = Depends(require_auth)) -> str:
+    """Actions reserved to the person signed in with their password (never via a token):
+    changing credentials, managing access tokens."""
+    if getattr(request.state, "via_token", False):
+        raise HTTPException(403, "Action réservée à l'interface : connectez-vous avec votre mot de passe.")
     return session
 
 # Explicit allowlists to prevent SQL-injection via field names
@@ -199,6 +259,14 @@ def init_db():
         key   TEXT PRIMARY KEY,
         value TEXT NOT NULL
     )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS api_tokens (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        read_only  INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        last_used  TEXT
+    )""")
     # Structural migrations: add workspace scoping to pre-existing tables.
     # CREATE TABLE IF NOT EXISTS above is a no-op on old DBs, so rebuild here.
     wip_cols = {r[1] for r in conn.execute("PRAGMA table_info(wip_limits)").fetchall()}
@@ -268,7 +336,33 @@ COLUMNS = ["backlog","todo","inprogress","blocked","done","abandoned"]
 WORKSPACES = ("perso", "pro")
 DEFAULT_WORKSPACE = "perso"
 
+# A request may name its workspace with an `X-Workspace` header (the MCP assistant
+# does): it then works on that workspace without switching the one shown in the UI.
+_workspace_override: ContextVar[Optional[str]] = ContextVar("mykabo_workspace", default=None)
+
+class WorkspaceHeaderMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        ws = None
+        if scope["type"] == "http":
+            for key, value in scope.get("headers", []):
+                if key == b"x-workspace":
+                    ws = value.decode("latin-1").strip().lower()
+                    break
+        token = _workspace_override.set(ws if ws in WORKSPACES else None)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _workspace_override.reset(token)
+
+app.add_middleware(WorkspaceHeaderMiddleware)
+
 def get_active_workspace(conn) -> str:
+    override = _workspace_override.get()
+    if override:
+        return override
     row = conn.execute(
         "SELECT value FROM config WHERE key='active_workspace'"
     ).fetchone()
@@ -341,6 +435,10 @@ class StackCreate(BaseModel):
 
 class WipLimitUpdate(BaseModel):
     max_tasks: Optional[int] = None   # None or ≤0  removes the limit
+
+class TokenCreate(BaseModel):
+    name: str
+    read_only: bool = False
 
 class ChangeCredentials(BaseModel):
     current_password: str
@@ -469,7 +567,7 @@ def put_workspace(body: WorkspaceUpdate, session: str = Depends(require_auth)):
     return {"active": body.workspace}
 
 @app.patch("/api/credentials")
-def change_credentials(body: ChangeCredentials, session: str = Depends(require_auth)):
+def change_credentials(body: ChangeCredentials, session: str = Depends(require_session)):
     global USERNAME, PASS_HASH
     if not verify_pass(body.current_password, PASS_HASH):
         raise HTTPException(401, "Mot de passe actuel incorrect")
@@ -495,6 +593,40 @@ def change_credentials(body: ChangeCredentials, session: str = Depends(require_a
     conn.commit()
     conn.close()
     return {"ok": True, "username": USERNAME}
+
+@app.get("/api/version")
+def version():
+    """Public: lets the MCP assistant recognise the server, and serves as a health check.
+    `mcp`: the `/mcp` endpoint is available; `oauth`: a client can connect by address alone."""
+    return {"name": "mykabo", "mcp": bool(getattr(app.state, "mcp", False)),
+            "oauth": bool(getattr(app.state, "oauth", None))}
+
+# ─── ACCESS TOKENS ────────────────────────────────────────────────────────────
+@app.get("/api/tokens")
+def list_tokens(session: str = Depends(require_session)):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT id, name, read_only, created_at, last_used FROM api_tokens ORDER BY created_at"
+    ).fetchall()
+    conn.close()
+    return [{**row_to_dict(r), "read_only": bool(r["read_only"])} for r in rows]
+
+@app.post("/api/tokens", status_code=201)
+def create_token(body: TokenCreate, session: str = Depends(require_session)):
+    name = body.name.strip()[:80]
+    if not name:
+        raise HTTPException(400, "Le nom du jeton est requis.")
+    info, raw = create_api_token(name, body.read_only)
+    return {**info, "token": raw}
+
+@app.delete("/api/tokens/{token_id}", status_code=204)
+def delete_token(token_id: str, session: str = Depends(require_session)):
+    conn = get_db()
+    cur = conn.execute("DELETE FROM api_tokens WHERE id = ?", (token_id,))
+    conn.commit()
+    conn.close()
+    if cur.rowcount == 0:
+        raise HTTPException(404, "Jeton introuvable")
 
 # ─── TASKS ────────────────────────────────────────────────────────────────────
 @app.get("/api/tasks")
@@ -628,10 +760,16 @@ def update_task(task_id: int, update: TaskUpdate, session: str = Depends(require
     if "category" in fields:
         fields["category"] = _validate_category(
             conn, fields["category"], get_active_workspace(conn))
+    # An empty string clears these optional fields (stored as NULL); an unknown
+    # recurrence value is ignored.
     if "recurrence" in fields and fields["recurrence"] not in RECURRENCES:
-        fields.pop("recurrence")
-    if "snooze_until" in fields and not fields["snooze_until"]:
-        fields["snooze_until"] = None
+        if fields["recurrence"] == "":
+            fields["recurrence"] = None
+        else:
+            fields.pop("recurrence")
+    for key in ("snooze_until", "due_date"):
+        if key in fields and not fields[key]:
+            fields[key] = None
     if fields:
         sets = ", ".join(f"{k}=?" for k in fields)
         conn.execute(f"UPDATE tasks SET {sets} WHERE id=?", (*fields.values(), task_id))
@@ -1360,6 +1498,24 @@ def import_data(body: ImportRequest, session: str = Depends(require_auth)):
 def index():
     with open("index.html", "r", encoding="utf-8") as f:
         return f.read()
+
+# ─── ASSISTANT MCP ────────────────────────────────────────────────────────────
+# `/mcp` lets Claude read and change the board (mcp_http.py), and OAuth lets a client
+# connect by address alone (oauth.py). Both need the optional `mcp` package.
+def _password_session(request: Request) -> bool:
+    """The request carries a valid session cookie (signed in with the password, not a token)."""
+    if request.headers.get("authorization"):
+        return False
+    try:
+        require_auth(request, request.cookies.get("session"))
+    except HTTPException:
+        return False
+    return True
+
+app.state.mcp = mcp_http.mount(app, token_info)
+app.state.oauth = None
+if app.state.mcp:
+    oauth.mount(app, get_db, _password_session, create_api_token)
 
 # ─── CLI ──────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":

@@ -23,8 +23,12 @@ Default credentials (override via env vars):
 
 ```
 mykabot/
-├── main.py               # FastAPI backend (single file)
+├── main.py               # FastAPI backend
 ├── index.html            # Frontend (vanilla JS, served by FastAPI)
+├── assistant.py          # MCP: Kanban operations over the REST API
+├── mcp_server.py         # MCP: tools + stdio program
+├── mcp_http.py           # MCP: /mcp endpoint served by the app
+├── oauth.py              # MCP: OAuth 2.1 for custom connectors
 ├── requirements.txt      # Python deps
 ├── Dockerfile
 ├── compose.yml
@@ -48,6 +52,8 @@ mykabot/
 | `SESSION_TTL_HOURS` | `24` | Session lifetime in hours (sans "Se souvenir de moi") |
 | `REMEMBER_TTL_HOURS` | `720` | Session lifetime en heures avec "Se souvenir de moi" (défaut 30 jours) |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS origins |
+| `MYKABO_PUBLIC_URL` | *(derived)* | Public address announced to MCP clients (OAuth) |
+| `MYKABO_URL` / `MYKABO_TOKEN` | — | stdio MCP program only: app address and access token |
 
 ---
 
@@ -65,10 +71,10 @@ mykabot/
 
 ## Key conventions
 
-- **Single-file backend**: all routes in `main.py`. Do not split into routers unless the file exceeds ~600 lines.
+- **Single-file backend**: all routes in `main.py`. Do not split into routers unless the file exceeds ~600 lines. Exception: the Claude/MCP connector lives in `assistant.py`, `mcp_server.py`, `mcp_http.py` and `oauth.py`; it only calls the REST API (never the DB directly), so API rules apply to the assistant too.
 - **Single-file frontend**: all HTML/CSS/JS in `index.html`. No bundler.
 - **No localStorage/sessionStorage**: all state is in JS variables or fetched from the API.
-- **Auth**: cookie-based session (`httponly`, `samesite=lax`). Sessions stockées dans la table SQLite `sessions` (persistent across restarts). TTL 24 h par défaut, 30 jours si "Se souvenir de moi". IP-based brute-force protection (10 attempts / 5 min window).
+- **Auth**: an access token (`Authorization: Bearer mkb_…`, created in *Compte*) is accepted wherever the session is; read-only tokens get 403 on writes. Credentials and tokens can only be managed with the password session (`require_session`). Cookie-based session (`httponly`, `samesite=lax`). Sessions stockées dans la table SQLite `sessions` (persistent across restarts). TTL 24 h par défaut, 30 jours si "Se souvenir de moi". IP-based brute-force protection (10 attempts / 5 min window).
 - **SQL safety**: all dynamic field names validated against explicit frozenset allowlists (`_TASK_WRITABLE`, `_STACK_MOVE_WRITABLE`). Parameterised queries everywhere.
 - **Error handling**: every API call in the frontend goes through `apiFetch()` which surfaces errors via a toast notification. No silent `catch {}`.
 - **N+1 avoidance**: block reasons are resolved inline in `GET /api/tasks` (single SQL query per blocked task), not fetched per-card in the frontend.

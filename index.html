@@ -176,6 +176,26 @@
   .btn-archive{background:#f0fdf4;color:#16a34a;}
   .btn-archive:hover{background:#dcfce7;}
   .separator{border:none;border-top:1.5px solid #f4f4f5;margin:16px 0;}
+  /* Assistant (MCP): access tokens and "Connecter Claude" */
+  .acc-section-title{font-size:.92rem;margin-bottom:6px;}
+  .acc-hint{font-size:.78rem;color:var(--muted);line-height:1.45;margin-bottom:12px;}
+  .token-list{margin-top:14px;display:flex;flex-direction:column;gap:6px;}
+  .token-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e4e4e7;border-radius:8px;font-size:.8rem;}
+  .token-row .tk-main{flex:1;min-width:0;}
+  .token-row .tk-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .token-row .tk-meta{color:var(--muted);font-size:.72rem;margin-top:2px;}
+  .tk-badge{font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:99px;white-space:nowrap;background:#e0e7ff;color:#3730a3;}
+  .tk-badge.ro{background:#dcfce7;color:#166534;}
+  .tk-empty{font-size:.78rem;color:var(--muted);font-style:italic;}
+  .connect-step{margin-bottom:16px;}
+  .connect-step h4{font-size:.85rem;margin-bottom:4px;}
+  .connect-step p{font-size:.78rem;color:var(--muted);line-height:1.45;margin-bottom:6px;}
+  .copy-box{display:flex;gap:6px;align-items:flex-start;}
+  .copy-box textarea,.copy-box input{flex:1;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.74rem;padding:8px 10px;border:1.5px solid #e4e4e7;border-radius:7px;background:#fafafa;color:var(--text);resize:none;outline:none;}
+  .copy-box textarea:focus,.copy-box input:focus{border-color:var(--accent);}
+  .copy-box .btn{padding:7px 12px;font-size:.78rem;white-space:nowrap;}
+  .connect-callout{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:10px 12px;font-size:.8rem;line-height:1.45;margin-bottom:14px;}
+  .connect-secret{background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:10px 12px;font-size:.8rem;margin-bottom:16px;}
   .comments-section h3{font-size:.88rem;font-weight:700;margin-bottom:10px;color:var(--muted);}
   .comment-item{background:#f4f4f5;border-radius:7px;padding:8px 10px;margin-bottom:6px;font-size:.82rem;position:relative;}
   .comment-item.system{background:#fef9ec;border-left:3px solid #f59e0b;color:#78350f;font-style:italic;}
@@ -671,6 +691,22 @@
       <button class="btn btn-ghost" onclick="closeAccountModal()">Annuler</button>
       <button class="btn btn-primary" onclick="saveCredentials()">Enregistrer</button>
     </div>
+    <hr class="separator"/>
+    <h3 class="acc-section-title">🤖 Assistant Claude (MCP)</h3>
+    <p class="acc-hint">Claude peut lire et modifier votre tableau en langage naturel (« ajoute une tâche pour
+      relancer le devis », « qu'est-ce qui est en retard ? »). Un jeton d'accès lui donne vos droits, ou
+      seulement la lecture.</p>
+    <button class="btn btn-primary" type="button" onclick="openConnectClaude()">Connecter Claude…</button>
+    <div class="token-list" id="token-list"></div>
+  </div>
+</div>
+
+<!-- Connect Claude (MCP) -->
+<div class="overlay" id="connect-overlay">
+  <div class="modal" style="max-width:640px">
+    <h2>🤖 Connecter Claude</h2>
+    <p class="subtitle">L'assistant se branche sur l'adresse de ce serveur, par le protocole MCP.</p>
+    <div id="connect-body"></div>
   </div>
 </div>
 
@@ -2234,6 +2270,7 @@ function openAccountModal(){
   document.getElementById("acc-confirm-pass").value="";
   document.getElementById("acc-new-username").placeholder=currentUsername||"Laisser vide pour ne pas changer";
   document.getElementById("account-overlay").classList.add("open");
+  refreshTokens();
   setTimeout(()=>document.getElementById("acc-current-pass").focus(),50);
 }
 function closeAccountModal(){document.getElementById("account-overlay").classList.remove("open");}
@@ -2255,6 +2292,92 @@ async function saveCredentials(){
     toast("Identifiants mis à jour avec succès.");
   }catch(e){if(e.message!=="unauth")toast(e.message||"Erreur lors de la mise à jour.",true);}
 }
+
+// ── ASSISTANT CLAUDE (MCP) ────────────────────────────────────────────────────
+// Access tokens let Claude act on the board (or only read it) through /mcp.
+let serverInfo=null;
+async function getServerInfo(){if(!serverInfo)serverInfo=await api.get("/api/version");return serverInfo;}
+function fmtDate(iso){return iso?new Date(iso).toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"numeric"}):"";}
+async function refreshTokens(){
+  const box=document.getElementById("token-list");
+  try{
+    const tokens=await api.get("/api/tokens");
+    if(!tokens.length){box.innerHTML=`<div class="tk-empty">Aucun jeton d'accès.</div>`;return;}
+    box.innerHTML=tokens.map(t=>`<div class="token-row">
+      <div class="tk-main"><div class="tk-name">${esc(t.name)}</div>
+        <div class="tk-meta">Créé le ${fmtDate(t.created_at)} · ${t.last_used?`utilisé le ${fmtDate(t.last_used)}`:"jamais utilisé"}</div></div>
+      <span class="tk-badge${t.read_only?" ro":""}">${t.read_only?"Lecture seule":"Lecture et écriture"}</span>
+      <button class="btn btn-danger" type="button" data-revoke="${esc(t.id)}" data-name="${esc(t.name)}">Révoquer</button>
+    </div>`).join("");
+  }catch(_){box.innerHTML="";/* the error was already shown by apiFetch */}
+}
+document.getElementById("token-list").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-revoke]"); if(!b)return;
+  if(!confirm(`Révoquer le jeton « ${b.dataset.name} » ? L'assistant qui l'utilise n'aura plus accès au tableau.`))return;
+  try{await api.del(`/api/tokens/${encodeURIComponent(b.dataset.revoke)}`);toast("Jeton révoqué.");refreshTokens();}
+  catch(_){/* shown by apiFetch */}
+});
+
+function closeConnectClaude(){document.getElementById("connect-overlay").classList.remove("open");}
+async function openConnectClaude(){
+  const body=document.getElementById("connect-body");
+  let info; try{info=await getServerInfo();}catch(_){return;}
+  if(!info.mcp){
+    body.innerHTML=`<div class="connect-callout">Ce serveur n'offre pas le point d'accès <code>/mcp</code> : le paquet
+      Python <code>mcp</code> n'y est pas installé (voir le README, section « Connecter Claude »).</div>
+      <div class="btn-row"><button class="btn btn-ghost" onclick="closeConnectClaude()">Fermer</button></div>`;
+  }else{
+    const url=`${location.origin}/mcp`;
+    body.innerHTML=`${info.oauth?`<div class="connect-step"><h4>claude.ai ou Claude Desktop — sans jeton à copier</h4>
+        <p>Ajoutez cette adresse comme <strong>connecteur personnalisé</strong> (Réglages › Connecteurs). Une page de
+        MyKaBo s'ouvre : connectez-vous et autorisez l'accès (lecture seule possible). Le serveur doit être joignable
+        depuis Internet en HTTPS.</p>
+        <div class="copy-box"><input readonly value="${esc(url)}" id="cc-url"/><button class="btn btn-ghost" type="button" data-copy="cc-url">Copier</button></div></div>
+        <hr class="separator"/>`:""}
+      <div class="connect-step"><h4>Avec un jeton d'accès (Claude Code, autres clients)</h4>
+        <p>Créez un jeton : il ne sera affiché qu'une fois.</p>
+        <div class="form-group"><label>Nom du jeton</label><input id="cc-name" value="Claude" maxlength="80"/></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-bottom:14px">
+          <input type="checkbox" id="cc-ro"/> Lecture seule : consulter sans rien modifier</label>
+      </div>
+      <div class="btn-row"><button class="btn btn-ghost" onclick="closeConnectClaude()">Fermer</button>
+        <button class="btn btn-primary" type="button" onclick="createTokenAndShow()">Créer le jeton</button></div>`;
+  }
+  document.getElementById("connect-overlay").classList.add("open");
+}
+function copyBox(id,label,value,rows){
+  const field=rows?`<textarea readonly rows="${rows}" id="${id}">${esc(value)}</textarea>`:`<input readonly value="${esc(value)}" id="${id}"/>`;
+  return `<div class="connect-step"><h4>${label.title}</h4>${label.hint?`<p>${label.hint}</p>`:""}
+    <div class="copy-box">${field}<button class="btn btn-ghost" type="button" data-copy="${id}">Copier</button></div></div>`;
+}
+async function createTokenAndShow(){
+  const name=document.getElementById("cc-name").value.trim()||"Claude";
+  const readOnly=document.getElementById("cc-ro").checked;
+  let t; try{t=await api.post("/api/tokens",{name,read_only:readOnly});}catch(_){return;}
+  const url=`${location.origin}/mcp`, header=`Authorization: Bearer ${t.token}`;
+  const json=o=>JSON.stringify(o,null,2);
+  const desktop={mcpServers:{mykabo:{command:"uv",
+    args:["run","--with","mcp>=2.3,<3","--with","httpx","/chemin/complet/vers/mykabo/mcp_server.py"].concat(readOnly?["--lecture-seule"]:[]),
+    env:{MYKABO_URL:location.origin,MYKABO_TOKEN:t.token}}}};
+  document.getElementById("connect-body").innerHTML=`
+    <div class="connect-secret"><strong>Copiez ce jeton maintenant : il ne sera plus affiché.</strong>
+      ${readOnly?" Il ne permet que la consultation.":" Il donne vos droits sur le tableau."}</div>
+    ${copyBox("cc-token",{title:"Jeton d'accès"},t.token)}
+    ${copyBox("cc-code",{title:"Claude Code",hint:"Dans un terminal :"},`claude mcp add --transport http mykabo ${url} --header "${header}"`,3)}
+    ${copyBox("cc-desktop",{title:"Claude Desktop (programme local)",hint:"Dans claude_desktop_config.json (Réglages › Développeur). Il faut <code>uv</code> et une copie du dépôt MyKaBo sur le poste ; remplacez le chemin."},json(desktop),11)}
+    ${copyBox("cc-json",{title:"Fichier .mcp.json d'un projet",hint:"Pour Claude Code seulement :"},json({mcpServers:{mykabo:{type:"http",url,headers:{Authorization:`Bearer ${t.token}`}}}}),9)}
+    ${copyBox("cc-other",{title:"Autre client MCP",hint:"Serveur MCP distant (HTTP) : cette adresse, avec cet en-tête."},`${url}\n${header}`,2)}
+    <div class="btn-row"><button class="btn btn-primary" onclick="closeConnectClaude()">Terminé</button></div>`;
+  refreshTokens();
+}
+document.getElementById("connect-body").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-copy]"); if(!b)return;
+  const field=document.getElementById(b.dataset.copy);
+  try{await navigator.clipboard.writeText(field.value);}
+  catch(_){field.select();document.execCommand("copy");}  // no Clipboard API outside HTTPS/localhost
+  toast("Copié.");
+});
+document.getElementById("connect-overlay").addEventListener("click",e=>{if(e.target===e.currentTarget)closeConnectClaude();});
 
 // ── EXPORT / IMPORT ───────────────────────────────────────────────────────────
 function exportData(){window.location.href="/api/export";}
@@ -2305,17 +2428,18 @@ function openKbdHelp(){document.getElementById("kbd-overlay").classList.add("ope
 function closeKbdHelp(){document.getElementById("kbd-overlay").classList.remove("open");}
 
 function _anyModalOpen(){
-  return ["overlay","account-overlay","import-overlay","archive-panel","stack-panel","kbd-overlay"]
+  return ["overlay","account-overlay","connect-overlay","import-overlay","archive-panel","stack-panel","kbd-overlay"]
     .some(id=>document.getElementById(id)?.classList.contains("open"));
 }
 function _closeTopModal(){
   // Close in reverse priority order
-  for(const id of ["kbd-overlay","account-overlay","import-overlay","archive-panel","stack-panel","overlay","block-overlay","wip-overlay","bulk-overlay"]){
+  for(const id of ["kbd-overlay","connect-overlay","account-overlay","import-overlay","archive-panel","stack-panel","overlay","block-overlay","wip-overlay","bulk-overlay"]){
     const el=document.getElementById(id);
     if(el&&el.classList.contains("open")){
       if(id==="overlay")closeModal();
       else if(id==="archive-panel")closeArchive();
       else if(id==="stack-panel")closeStackPanel();
+      else if(id==="connect-overlay")closeConnectClaude();
       else if(id==="account-overlay")closeAccountModal();
       else if(id==="import-overlay")closeImportModal();
       else if(id==="bulk-overlay")closeBulkModal();

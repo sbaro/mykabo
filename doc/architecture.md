@@ -6,10 +6,31 @@
 Browser  ──HTTP──▶  FastAPI (uvicorn)  ──▶  SQLite (WAL)
                         │
                     index.html (served as static HTML response)
+
+Claude (MCP client) ──Bearer token──▶  /mcp  (mcp_http.py)
+                                         │  tools: mcp_server.py → assistant.py
+                                         └──loopback HTTP, same token──▶ /api/…
 ```
 
 FastAPI serves the frontend directly from `GET /`. There is no separate static
 file server. All API routes are prefixed `/api/`.
+
+### Claude assistant (MCP)
+
+The MCP connector is split out of `main.py` into four modules (the single-file rule
+gives way past ~600 lines):
+
+| File | Role |
+|---|---|
+| `assistant.py` | Kanban operations for the assistant: resolves tasks by number or title, calls the REST API, returns readable text; writes the same automatic comments as the UI (block, unblock) |
+| `mcp_server.py` | The MCP tools (French names) and their read-only filtering; also a stdio program for local clients |
+| `mcp_http.py` | Mounts `/mcp` in the app: checks the token, picks the full or read-only tool set, gives each request its own assistant calling the API back over loopback |
+| `oauth.py` | OAuth 2.1 authorization server (discovery, dynamic registration, consent page, PKCE) so a client can connect by address alone |
+
+Every assistant action goes through the REST API with the caller's token, so the API's rules and
+the token's rights apply unchanged. The `mcp` package is optional: without it `/mcp` and OAuth
+are simply not mounted. The MCP session managers run in the app's lifespan
+(`mcp_http.lifespan`).
 
 ---
 
@@ -61,6 +82,8 @@ file server. All API routes are prefixed `/api/`.
 | `key` | TEXT PK | `'username'` or `'pass_hash'` |
 | `value` | TEXT NOT NULL | Stored value |
 
+Also stores `active_workspace`.
+
 Used to persist runtime credential changes made via `PATCH /api/credentials`. At startup,
 `_load_stored_credentials()` reads this table and overrides the env-var defaults (`KANBAN_USER` /
 `KANBAN_PASS`) if entries are present. Empty on fresh installs; env vars take effect until the
@@ -73,6 +96,23 @@ field on affected tasks (silent: no reassignment prompt).
 
 **Seed migration** — on first startup with this table empty, distinct non-empty
 `category` values from existing tasks are imported, ordered by usage descending.
+
+### `api_tokens`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | TEXT PK | Random public id (used to revoke) |
+| `name` | TEXT NOT NULL | Label shown in *Compte* |
+| `token_hash` | TEXT UNIQUE | SHA-256 of the token (`mkb_…`); the token itself is never stored |
+| `read_only` | INTEGER | `1`: only `GET`/`HEAD`/`OPTIONS` allowed, read-only MCP tools |
+| `created_at` / `last_used` | TEXT | ISO timestamps; `last_used` refreshed on each use |
+
+### `oauth_clients` / `oauth_codes`
+
+Created by `oauth.py` when the `mcp` package is present. `oauth_clients`: dynamically registered
+MCP clients (`mkc_…`, name, allowed redirect URIs); the oldest never-used ones are pruned beyond
+500. `oauth_codes`: one-time authorization codes (stored hashed, 10-minute lifetime) with their
+PKCE challenge and read-only choice.
 
 ---
 

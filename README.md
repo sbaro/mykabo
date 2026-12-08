@@ -20,6 +20,7 @@ A self-hosted, single-user Kanban board for personal task management. Lightweigh
 - **Categories**: custom labels with user-defined ordering
 - **Persistent sessions**: survive container restarts; optional "remember me" (30 days)
 - **Brute-force protection**: IP-based rate limiting on login (10 attempts / 5 min)
+- **Claude assistant (MCP)**: Claude can read and update the board in natural language ("add a task to chase the quote", "what is overdue?") — see [Connect Claude](#connect-claude-mcp)
 
 ## Requirements
 
@@ -69,6 +70,69 @@ docker compose restart kanban
 
 Constraints: username ≥ 3 characters, password ≥ 6 characters.
 
+## Connect Claude (MCP)
+
+Claude Code, claude.ai or Claude Desktop can read and update the board in natural language
+("add a task to chase the quote", "move the report to In Progress", "what is overdue?") through
+the MCP protocol. The assistant goes through the app's own API, so every rule still applies
+(strict categories, no circular dependencies, WIP limits, stacks, watertight workspaces), and
+blocking/unblocking or ticking a sub-task is logged as a comment exactly as in the UI.
+
+### Direct connection (the simplest)
+
+The app serves an MCP endpoint itself at `/mcp` — nothing to install on the computer. In the app,
+**Compte › Connecter Claude…** creates an access token and gives the command ready to copy. With
+Claude Code:
+
+```bash
+claude mcp add --transport http mykabo https://kanban.example.com/mcp --header "Authorization: Bearer mkb_…"
+```
+
+- A token acts with your rights, or **read-only** (then only the reading tools are offered).
+  It is shown once; tokens are listed in *Compte*, with their last use, and revoked there.
+- **Custom connector, no token to copy (OAuth)**: add `https://kanban.example.com/mcp` as a
+  *custom connector* in claude.ai or Claude Desktop (*Settings › Connectors*). A MyKaBo page opens:
+  sign in, then *Autoriser* (read-only possible). The access then appears among the tokens in
+  *Compte*. claude.ai connects from Anthropic's servers, so the app must be reachable from the
+  Internet over **HTTPS**, behind a proxy that keeps the original `Host` header and sends
+  `X-Forwarded-Proto` (or set `MYKABO_PUBLIC_URL`).
+- The Docker image includes this endpoint. Elsewhere it needs the `mcp` and `httpx` packages
+  (in `requirements.txt`); without them the app runs normally, just without `/mcp`.
+
+### Local program `mcp_server.py` (stdio)
+
+For a client that can only launch a local program, such as Claude Desktop's
+`claude_desktop_config.json`. It goes through the app's API, which must be running. It needs
+[uv](https://docs.astral.sh/uv/) and a copy of this repository:
+
+```json
+{
+  "mcpServers": {
+    "mykabo": {
+      "command": "uv",
+      "args": ["run", "--with", "mcp>=2.3,<3", "--with", "httpx", "/full/path/to/mykabo/mcp_server.py"],
+      "env": { "MYKABO_URL": "https://kanban.example.com", "MYKABO_TOKEN": "mkb_…" }
+    }
+  }
+}
+```
+
+The path must be absolute (Claude Desktop runs the command without a shell, so `~` is not
+expanded). Options: `--url` (or `MYKABO_URL`, default `http://127.0.0.1:8000`), and
+`--lecture-seule` to expose the reading tools only.
+
+### Tools (19)
+
+- reading: `lire_tableau`, `lire_tache`, `chercher_taches`, `lister_categories`, `lister_archives`, `choisir_espace`;
+- tasks: `ajouter_tache`, `modifier_tache`, `deplacer_tache` (a cause is required to move to
+  Blocked), `remonter_tache`, `commenter_tache`, `gerer_checklist`, `definir_prerequis`,
+  `archiver_tache`, `restaurer_tache`, `supprimer_tache` (asks for confirmation);
+- board: `gerer_categories`, `regler_limite_wip`, `changer_espace`.
+
+Without an `espace` parameter, tools work on the workspace chosen with `choisir_espace`, otherwise
+on the one shown in the UI. Choosing a workspace for the assistant never switches the one you are
+looking at.
+
 ## Configuration
 
 All settings are passed as environment variables. Edit `compose.yml` to override the defaults.
@@ -81,6 +145,7 @@ All settings are passed as environment variables. Edit `compose.yml` to override
 | `REMEMBER_TTL_HOURS` | `720` | "Remember me" session lifetime (30 days) |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS whitelist |
 | `DB_PATH` | `/data/kanban.db` | Path to the SQLite database inside the container |
+| `MYKABO_PUBLIC_URL` | *(derived)* | Public address announced to MCP clients (OAuth), if not derived correctly: `https://kanban.example.com` |
 
 Example `compose.yml` override:
 
@@ -105,6 +170,7 @@ services:
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.12, FastAPI, Uvicorn |
+| Assistant | MCP (`mcp` Python SDK), OAuth 2.1 with PKCE |
 | Database | SQLite (WAL mode) |
 | Frontend | Vanilla HTML / CSS / JavaScript (no build step) |
 | Container | Docker, Docker Compose |

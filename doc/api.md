@@ -1,7 +1,13 @@
 # API Reference
 
-All endpoints (except `POST /api/login`, `GET /`) require a valid session cookie.
-Unauthorized requests return **HTTP 401**. Rate-limited IPs return **HTTP 429**.
+All endpoints (except `POST /api/login`, `GET /api/version`, `GET /` and the OAuth routes) require
+either a valid session cookie or an access token sent as `Authorization: Bearer mkb_…` (see
+[Access tokens](#access-tokens)). Unauthorized requests return **HTTP 401**. Rate-limited IPs
+return **HTTP 429**.
+
+**`X-Workspace` header** (optional, `perso` or `pro`): the request works on that workspace instead
+of the active one, without switching the workspace shown in the UI. The MCP assistant uses it;
+an unknown value is ignored.
 
 ---
 
@@ -105,8 +111,10 @@ Partial update. Only fields in `_TASK_WRITABLE` are accepted:
 `category` is validated against the `categories` table when present — send `""` to clear it, or
 an existing category name to set it. Unknown names return **400**.
 
-`recurrence` must be one of `"daily"`, `"weekly"`, `"monthly"`, `"yearly"`, or omitted/`null` to
-clear it. Invalid values are silently ignored.
+`recurrence` must be one of `"daily"`, `"weekly"`, `"monthly"`, `"yearly"`; send `""` to clear it.
+`null` or an omitted field leaves it unchanged, and other values are silently ignored.
+
+`due_date` and `snooze_until`: send `""` to clear them (stored as `NULL`).
 
 Returns the updated task object.
 
@@ -228,6 +236,61 @@ Only `column` and `position` are accepted (from `_STACK_MOVE_WRITABLE`).
 // Response — position-only update
 { "tasks": [...] }
 ```
+
+---
+
+## Access tokens
+
+Tokens let an assistant (Claude over MCP) act on the board, or only read it. Only their SHA-256
+is stored. Managing tokens and `PATCH /api/credentials` require the **password session**: a
+request authenticated by a token gets **403**.
+
+A **read-only** token gets **403** on any method other than `GET`/`HEAD`/`OPTIONS`.
+
+### `GET /api/tokens`
+`[{ "id", "name", "read_only", "created_at", "last_used" }]` — never the token itself.
+
+### `POST /api/tokens` → 201
+```json
+// Request
+{ "name": "Claude", "read_only": false }
+// Response — the only time the token is returned
+{ "id": "…", "name": "Claude", "read_only": false, "created_at": "…", "last_used": null, "token": "mkb_…" }
+```
+
+### `DELETE /api/tokens/{id}` → 204
+Revokes the token (**404** if unknown).
+
+### `GET /api/version` (public)
+`{ "name": "mykabo", "mcp": true, "oauth": true }` — lets the stdio MCP program recognise the
+server; also usable as a health check. `mcp`: the `/mcp` endpoint is available; `oauth`: a client
+can connect by address alone.
+
+---
+
+## MCP and OAuth
+
+### `POST /mcp`
+MCP endpoint (Streamable HTTP, stateless, JSON responses). Requires `Authorization: Bearer mkb_…`;
+without a valid token: **401** with
+`WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource/mcp"`.
+A request carrying an `Origin` header of another site gets **403**. A read-only token is offered
+the reading tools only. Each tool calls this REST API back over loopback with the same token.
+
+### OAuth 2.1 (custom connector)
+| Route | Purpose |
+|---|---|
+| `GET /.well-known/oauth-protected-resource[/mcp]` | where to find the authorization server (RFC 9728) |
+| `GET /.well-known/oauth-authorization-server[/mcp]` | its endpoints and capabilities (RFC 8414) |
+| `POST /oauth/register` | dynamic client registration, public clients (RFC 7591) |
+| `GET /oauth/authorize` | consent page (sign-in first if needed) |
+| `POST /oauth/consent` | consent given by the signed-in person (password session only) → one-time code |
+| `POST /oauth/token` | code + PKCE verifier (S256, mandatory) → access token |
+
+Redirect URIs must be `https`, or `http` to the local machine, and match the registration
+exactly. The token issued is an ordinary access token named `<client> (connecteur)`, listed and
+revocable like the others. The public base URL is `MYKABO_PUBLIC_URL` if set, otherwise the
+request's address (switched to `https` when `X-Forwarded-Proto: https`).
 
 ---
 

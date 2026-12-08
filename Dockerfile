@@ -5,8 +5,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py .
-COPY index.html .
+COPY main.py index.html ./
+# Claude (MCP) connector: /mcp endpoint, OAuth, and the assistant's tools
+COPY assistant.py mcp_server.py mcp_http.py oauth.py ./
 
 # Data directory for the SQLite DB
 RUN mkdir -p /data

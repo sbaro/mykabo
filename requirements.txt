@@ -1,5 +1,9 @@
 fastapi==0.115.0
-uvicorn[standard]==0.30.6
-pydantic==2.8.2
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
 passlib[bcrypt]==1.7.4
 bcrypt==3.2.2
+# Claude (MCP) connector: the /mcp endpoint and OAuth (mcp_http.py, oauth.py).
+# Optional: without them the app still runs, just without /mcp.
+mcp==2.3.0
+httpx==0.29.0

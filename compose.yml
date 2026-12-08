@@ -7,3 +7,6 @@ services:
       - "8000:8000"        # Changez le port gauche si besoin, ex: "80:8000"
     volumes:
       - ./kanban_data:/data  # Persistance de la base SQLite
+    # environment:
+    #   # Public HTTPS address, if the Claude custom connector (OAuth) sees the wrong one:
+    #   - MYKABO_PUBLIC_URL=https://kanban.example.com

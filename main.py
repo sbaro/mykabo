@@ -670,8 +670,8 @@ def get_tasks(session: str = Depends(require_auth)):
     # ('done' = completed, 'abandoned' = discarded — either way it won't block).
     _RESOLVED_COLS = {"done", "abandoned"}
     status_map = {
-        r["id"]: r["column"]
-        for r in conn.execute("SELECT id, column FROM tasks").fetchall()
+        r["id"]: (r["column"], r["title"])
+        for r in conn.execute("SELECT id, column, title FROM tasks").fetchall()
     }
     result = {col: [] for col in COLUMNS}
     for t in rows:
@@ -682,10 +682,11 @@ def get_tasks(session: str = Depends(require_auth)):
             d["checklist_count"] = checklist_counts[d["id"]]
         if d["id"] in deps_map:
             dep_ids = deps_map[d["id"]]
-            open_count = sum(
-                1 for pid in dep_ids if status_map.get(pid) not in _RESOLVED_COLS
-            )
-            d["deps"] = {"total": len(dep_ids), "open": open_count}
+            waiting = [pid for pid in dep_ids
+                       if status_map.get(pid, ("", ""))[0] not in _RESOLVED_COLS]
+            # `waiting`: titles of the unfinished prerequisites, for the card's sticker
+            d["deps"] = {"total": len(dep_ids), "open": len(waiting),
+                         "waiting": [status_map[pid][1] for pid in waiting if pid in status_map]}
         col = d["column"]
         if col in result:
             result[col].append(d)

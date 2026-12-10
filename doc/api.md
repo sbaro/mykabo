@@ -78,6 +78,9 @@ Returns all non-archived tasks grouped by column.
 Tasks are ordered by `position` within each column.
 Blocked tasks have an extra `block_reason` field (latest `🚧` comment, or `null`).
 
+Each task may carry `deps`: `{ "total", "open", "waiting": [titles of the unfinished
+prerequisites] }` (only when it has prerequisites), `checklist_count` and `block_reason`.
+
 ### `GET /api/tasks/archived`
 Returns all archived tasks ordered by `archived_at DESC`.
 

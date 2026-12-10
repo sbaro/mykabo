@@ -113,6 +113,17 @@ sticky column strip (`#col-nav`, `renderColNav()` / `syncColNav()`) showing each
 and jumping to it. Sheets (`.modal`) take the whole screen; the block modal docks at the bottom.
 `prefers-reduced-motion` turns transitions and animations off.
 
+## Board layout and card cues
+
+Columns are fluid (`flex: 1 1 0; min-width: 190px`, the two terminal ones a little narrower), so
+the six fit from 1280 px up; below that the board scrolls. Cards show the priority pill only for
+*Haute* / *Basse*; a due date within three days reads *⏳ Demain · …* (`dueLine`), overdue stays
+red. A card waiting on an unfinished prerequisite gets a dashed amber left border and a
+`.dep-sticker` naming the prerequisites (`deps.waiting` from the API) — distinct from the faded
+look of a card excluded by a filter. The filter bar has a single-choice due-date group
+(`activeFilters.due`: overdue / week / none, `dueState(t)`). An empty workspace shows
+`#board-empty` instead of six bare columns.
+
 ## Drag & drop detail
 
 Each column body has a leading `.drop-indicator` (enables drop-to-position-0).
@@ -166,6 +177,19 @@ Activated by the **☑️ Sélection** header button. In select mode:
 | Archive browse | `#archive-panel` | `openArchive()` |
 | Categories | `#categories-panel` | `openCategoriesPanel()` |
 | Account / credentials | `#account-overlay` | `openAccountModal()` (from the ⋯ header menu) |
+
+**Task sheet** (`#overlay` › `#sheet`): two modes set as classes on the sheet. `mode-new`
+(`openNew`) is a plain form with a *Créer la tâche* button (`saveTask`). `mode-edit` (`openEdit`)
+has no save button: every field **saves itself** on `change` through `patchField(patch)`, which
+shows the state in `#save-state` (Enregistrement… / ✓ Enregistré / Non enregistré) and reloads the
+server's values on error. `fillSheet(t)` sets the fields with `sheetLoading` on so nothing saves
+during the fill. Changing the column goes through `sheetChangeColumn`, which reuses the block /
+unblock flow (the cause modal opens above the sheet; cancelling puts the select back). Prerequisites
+save as soon as they change (`saveDeps`), and a refused cycle is reverted from the server.
+The body is split in tabs (`showSheetTab`: details, checklist, prerequisites, comments) with counts
+in `.tab-n`; the head and the foot (Supprimer / Archiver / Fermer) stay fixed. `closeModal` blurs
+the focused field first so a pending edit is saved. Date fields have quick buttons
+(`setDateQuick`); an empty value clears the date or the recurrence.
 
 **Account modal** (`openAccountModal` / `closeAccountModal` / `saveCredentials`): lets the user
 change their username and/or password. Requires the current password to be confirmed. Validates

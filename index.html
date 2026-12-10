@@ -59,14 +59,15 @@
   .col-nav button{flex-shrink:0;border:none;border-radius:99px;padding:6px 12px;font-size:.74rem;font-weight:700;font-family:var(--font);letter-spacing:.3px;color:#fff;opacity:.55;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
   .col-nav button.active{opacity:1;box-shadow:0 2px 8px rgba(0,0,0,.18);}
   .col-nav button .n{background:rgba(0,0,0,.2);border-radius:99px;padding:0 6px;font-size:.68rem;}
-  .column{background:var(--col-bg);border-radius:var(--radius);min-width:260px;width:260px;flex-shrink:0;display:flex;flex-direction:column;}
+  .column{background:var(--col-bg);border-radius:var(--radius);flex:1 1 0;min-width:190px;max-width:340px;display:flex;flex-direction:column;}
+  .col-done,.col-abandoned{flex-grow:.8;}
   .col-header{padding:12px 14px;font-weight:700;font-size:.82rem;letter-spacing:.8px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;border-radius:var(--radius) var(--radius) 0 0;}
   .col-header .badge{background:rgba(0,0,0,.15);border-radius:99px;padding:2px 8px;font-size:.72rem;}
   .col-header{position:relative;}
   .col-header .col-header-right{display:flex;align-items:center;gap:5px;flex-shrink:0;}
   /* WIP badge states */
-  .badge-wip-full{background:#fbbf24!important;color:#78350f!important;}
-  .badge-wip-over{background:#ef4444!important;color:#fff!important;animation:wip-pulse 1.4s ease-in-out infinite;}
+  .badge-wip-full{background:#fff!important;color:#b45309!important;}
+  .badge-wip-over{background:#fff!important;color:#dc2626!important;box-shadow:0 0 0 2px #fff;animation:wip-pulse 1.4s ease-in-out infinite;}
   @keyframes wip-pulse{0%,100%{opacity:1}50%{opacity:.65}}
   /* Red bottom stripe on the header when over limit */
   .col-wip-over::after{content:"";position:absolute;bottom:0;left:0;right:0;height:3px;background:#ef4444;border-radius:0;}
@@ -93,7 +94,7 @@
   .card.selected .card-check{background:var(--accent);border-color:var(--accent);color:#fff;}
   .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
   .card-title{font-weight:600;font-size:.9rem;line-height:1.3;flex:1;}
-  .card-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s;flex-shrink:0;}
+  .card-actions{display:flex;gap:4px;opacity:.3;transition:opacity .15s;flex-shrink:0;}
   .card:hover .card-actions,.card:focus-within .card-actions{opacity:1;}
   .card-actions .touch-only{display:none;}
   @media (hover:none){
@@ -112,13 +113,15 @@
   .priority-low{background:#dcfce7;color:#166534;}
   .due-date{font-size:.72rem;color:var(--muted);margin-top:6px;display:flex;align-items:center;gap:4px;}
   .due-date.overdue{color:var(--danger);font-weight:600;}
+  .due-date.soon{color:#b45309;font-weight:600;}
   .blocked-sticker{margin-top:8px;background:#fef2f2;border:1.5px solid #fecaca;border-radius:6px;padding:5px 8px;font-size:.72rem;color:#b91c1c;font-weight:600;display:flex;align-items:flex-start;gap:5px;line-height:1.4;}
   .blocked-sticker span{flex:1;word-break:break-word;}
   /* Dependency indicators */
   .tag.dep-tag{background:rgba(0,0,0,.1);color:#3f3f46;}
   .tag.dep-blocked{background:#fde68a;color:#92400e;font-weight:600;}
-  .card.dep-locked{opacity:.72;}
-  .card.dep-locked .card-title{color:#78716c;}
+  .card.dep-locked{border-left-style:dashed;border-left-color:#d97706!important;}
+  .dep-sticker{margin-top:8px;background:#fffbeb;border:1.5px solid #fde68a;border-radius:6px;padding:5px 8px;font-size:.72rem;color:#92400e;font-weight:600;display:flex;align-items:flex-start;gap:5px;line-height:1.4;}
+  .dep-sticker span{flex:1;word-break:break-word;}
   /* "Blocked by" editor in the task modal */
   .dep-selected{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px;}
   .dep-selected:empty{display:none;}
@@ -177,6 +180,45 @@
   .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center;padding:16px;}
   .overlay.open{display:flex;}
   .modal{background:#fff;border-radius:14px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+  /* Task sheet: fixed head and foot, tabbed scrolling body */
+  .modal.sheet{padding:0;display:flex;flex-direction:column;max-width:560px;overflow:hidden;}
+  .sheet-head{display:flex;align-items:center;gap:10px;padding:18px 22px 10px;}
+  .sheet-head h2{margin:0;flex:1;min-width:0;}
+  .save-state{font-size:.74rem;color:var(--muted);white-space:nowrap;transition:opacity .3s;}
+  .save-state.ok{color:#16a34a;}
+  .save-state.err{color:var(--danger);font-weight:600;}
+  .sheet-close{background:#f4f4f5;border:none;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:.85rem;color:var(--muted);display:flex;align-items:center;justify-content:center;}
+  .sheet-close:hover{background:#e4e4e7;color:var(--text);}
+  .sheet-tabs{display:flex;gap:2px;padding:0 22px;border-bottom:1.5px solid #f4f4f5;overflow-x:auto;scrollbar-width:none;}
+  .sheet-tabs button{background:none;border:none;border-bottom:2.5px solid transparent;margin-bottom:-1.5px;padding:9px 10px;font-size:.84rem;font-weight:600;color:var(--muted);cursor:pointer;font-family:var(--font);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;}
+  .sheet-tabs button:hover{color:var(--text);}
+  .sheet-tabs button.active{color:var(--accent);border-bottom-color:var(--accent);}
+  .tab-n{background:#e4e4e7;color:#3f3f46;border-radius:99px;font-size:.66rem;padding:1px 6px;min-width:18px;text-align:center;}
+  .tab-n:empty{display:none;}
+  .sheet-tabs button.active .tab-n{background:#e0e7ff;color:#3730a3;}
+  .sheet-body{flex:1;overflow-y:auto;padding:16px 22px 10px;}
+  .sheet-pane{display:none;}
+  .sheet-pane.active{display:block;}
+  .sheet-foot{display:flex;gap:8px;align-items:center;padding:12px 22px;border-top:1.5px solid #f4f4f5;}
+  .sheet-foot-left{margin-right:auto;display:flex;gap:8px;}
+  .sheet.mode-new .sheet-tabs,.sheet.mode-new .sheet-foot-left,.sheet.mode-new #btn-close{display:none;}
+  .sheet.mode-edit #btn-cancel,.sheet.mode-edit #btn-create{display:none;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+  .date-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  .date-row input[type=date]{flex:1 1 150px;min-width:0;}
+  .chip-btn{background:#f4f4f5;border:1.5px solid transparent;border-radius:99px;padding:5px 10px;font-size:.74rem;cursor:pointer;font-family:var(--font);color:#3f3f46;white-space:nowrap;}
+  .chip-btn:hover{background:#e4e4e7;}
+  .chip-btn.clear{color:var(--muted);}
+  .help-btn{background:#f4f4f5;border:none;border-radius:50%;width:24px;height:24px;font-weight:700;font-size:.78rem;color:var(--muted);cursor:pointer;font-family:var(--font);}
+  .help-btn:hover{background:var(--accent);color:#fff;}
+  @media (hover:none){.help-btn{display:none;}}
+  /* Empty workspace */
+  .board-empty{padding:40px 24px 0;display:flex;justify-content:center;}
+  .board-empty[hidden]{display:none;}
+  .board-empty-card{background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:30px 32px;max-width:460px;width:100%;text-align:center;}
+  .board-empty-icon{font-size:2rem;margin-bottom:8px;}
+  .board-empty-card h2{font-size:1.1rem;margin-bottom:8px;}
+  .board-empty-card p{font-size:.85rem;color:var(--muted);line-height:1.5;margin-bottom:18px;}
   .modal h2{font-size:1.1rem;margin-bottom:18px;}
   .modal .subtitle{font-size:.82rem;color:var(--muted);margin-bottom:20px;margin-top:-14px;}
   .form-group{margin-bottom:14px;}
@@ -426,13 +468,17 @@
     .filter-bar.expanded .filter-status{margin-left:0;width:100%;justify-content:space-between;}
     .col-nav{display:flex;}
     .board{padding:10px 12px 90px;gap:12px;scroll-snap-type:x mandatory;scroll-padding:0 12px;min-height:0;}
-    .column{width:calc(100vw - 24px);min-width:calc(100vw - 24px);scroll-snap-align:start;}
+    .column{flex:0 0 auto;width:calc(100vw - 24px);min-width:calc(100vw - 24px);max-width:none;scroll-snap-align:start;}
     .card-title{font-size:.95rem;}
     .multi-toolbar{flex-wrap:wrap;justify-content:center;bottom:12px;width:calc(100% - 24px);gap:6px;padding:10px;}
     .multi-toolbar .mt-btn{padding:7px 10px;font-size:.78rem;}
     /* sheets take the whole screen instead of floating in a box */
     .overlay{padding:0;align-items:stretch;}
     .overlay .modal{max-width:none;width:100%;max-height:none;height:100dvh;border-radius:0;padding:18px 16px 28px;}
+    .overlay .modal.sheet{padding:0;}
+    .sheet-head{padding:14px 16px 8px;}.sheet-tabs{padding:0 10px;}.sheet-body{padding:14px 16px 8px;}.sheet-foot{padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));}
+    .form-grid{grid-template-columns:1fr;}
+    .board-empty{padding:16px 12px 0;}
     .block-overlay{padding:0;align-items:flex-end;}
     .block-modal{max-width:none;width:100%;border-radius:14px 14px 0 0;}
     .side-drawer{max-width:100%;padding:22px 16px;}
@@ -526,14 +572,30 @@
   <div class="filter-group" id="filter-category-group">
     <span class="filter-label">🏷️ Catégorie</span>
   </div>
+  <div class="filter-divider"></div>
+  <div class="filter-group" id="filter-due-group">
+    <span class="filter-label">📅 Échéance</span>
+  </div>
   <div class="filter-status">
     <span class="today" id="today"></span>
     <span class="matches" id="filter-matches"></span>
     <button class="filter-clear" id="filter-clear-btn" onclick="clearAllFilters()" type="button" disabled>↺ Tout effacer</button>
+    <button class="help-btn" type="button" onclick="openKbdHelp()" title="Raccourcis clavier (?)" aria-label="Aide et raccourcis clavier">?</button>
   </div>
 </div>
 
 <nav class="col-nav" id="col-nav" aria-label="Colonnes"></nav>
+<div class="board-empty" id="board-empty" hidden>
+  <div class="board-empty-card">
+    <div class="board-empty-icon">🗒️</div>
+    <h2 id="board-empty-title">Cet espace est vide</h2>
+    <p>Ajoutez une première tâche, importez un fichier JSON exporté de MyKaBo, ou demandez à Claude (menu ⋯ › Compte).</p>
+    <div class="btn-row" style="justify-content:center">
+      <button class="btn btn-primary" type="button" onclick="openNew()">+ Ajouter une tâche</button>
+      <button class="btn btn-ghost" type="button" onclick="triggerImport()">📥 Importer</button>
+    </div>
+  </div>
+</div>
 <div class="board" id="board"></div>
 
 <!-- Table view -->
@@ -604,75 +666,106 @@
   </div>
 </div>
 
-<!-- Single task modal -->
+<!-- Single task modal (the "sheet") -->
 <div class="overlay" id="overlay">
-  <div class="modal">
-    <h2 id="modal-title">Nouvelle tâche</h2>
-    <div class="form-group"><label>Titre *</label><input id="f-title" placeholder="Titre de la tâche"/></div>
-    <div class="form-group"><label>Description</label><textarea id="f-desc" placeholder="Description (optionnelle)"></textarea></div>
-    <div class="form-group" id="col-field"><label>Colonne</label>
-      <select id="f-col">
-        <option value="backlog">Backlog</option><option value="todo">To Do</option>
-        <option value="inprogress">In Progress</option><option value="blocked">Blocked</option>
-        <option value="done">Done</option><option value="abandoned">Discarded</option>
-      </select>
+  <div class="modal sheet mode-new" id="sheet">
+    <div class="sheet-head">
+      <h2 id="modal-title">Nouvelle tâche</h2>
+      <span class="save-state" id="save-state" aria-live="polite"></span>
+      <button class="sheet-close" type="button" onclick="closeModal()" title="Fermer (Échap)" aria-label="Fermer">✕</button>
     </div>
-    <div class="form-group"><label>Priorité</label>
-      <select id="f-priority"><option value="low">Basse</option><option value="normal" selected>Normale</option><option value="high">Haute</option></select>
+    <div class="sheet-tabs" id="sheet-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="details" class="active" onclick="showSheetTab('details')">Détails</button>
+      <button type="button" role="tab" data-tab="checklist" onclick="showSheetTab('checklist')">Checklist<span class="tab-n" id="tab-n-checklist"></span></button>
+      <button type="button" role="tab" data-tab="deps" onclick="showSheetTab('deps')">Prérequis<span class="tab-n" id="tab-n-deps"></span></button>
+      <button type="button" role="tab" data-tab="comments" onclick="showSheetTab('comments')">Commentaires<span class="tab-n" id="tab-n-comments"></span></button>
     </div>
-    <div class="form-group"><label>Catégorie</label><select id="f-category"><option value="">— Aucune —</option></select></div>
-    <div class="form-group"><label>Date d'échéance</label><input id="f-due" type="date"/></div>
-    <div class="form-group"><label>Récurrence</label>
-      <select id="f-recurrence">
-        <option value="">— Aucune —</option>
-        <option value="daily">Quotidienne</option>
-        <option value="weekly">Hebdomadaire</option>
-        <option value="monthly">Mensuelle</option>
-        <option value="yearly">Annuelle</option>
-      </select>
-    </div>
-    <div class="form-group" id="snooze-field"><label>💤 Masquer jusqu'au</label><input id="f-snooze" type="date"/><p class="hint">La tâche sera cachée dans le Backlog jusqu'à cette date.</p></div>
-    <div class="form-group"><label>Couleur du post-it</label><div class="color-row" id="color-row"></div></div>
-    <div class="btn-row">
-      <button class="btn btn-ghost"   onclick="closeModal()">Annuler</button>
-      <button class="btn btn-danger"  id="btn-delete"  style="display:none" onclick="deleteCurrentTask()">Supprimer</button>
-      <button class="btn btn-archive" id="btn-archive" style="display:none" onclick="archiveCurrentTask()">🗄️ Archiver</button>
-      <button class="btn btn-primary" onclick="saveTask()">Enregistrer</button>
-    </div>
-    <div id="checklist-area" style="display:none">
-      <hr class="separator"/>
-      <div class="checklist-section">
-        <h3>☑️ Checklist <span id="checklist-progress" style="font-weight:400;font-size:.8rem;color:var(--muted)"></span></h3>
-        <div id="checklist-list"></div>
-        <div class="checklist-add">
-          <input id="new-checklist-item" placeholder="Ajouter un élément…" onkeydown="if(event.key==='Enter')addChecklistItem()"/>
-          <button onclick="addChecklistItem()">+</button>
+    <div class="sheet-body">
+      <section class="sheet-pane active" data-pane="details">
+        <div class="form-group"><label for="f-title">Titre *</label><input id="f-title" placeholder="Titre de la tâche" maxlength="200" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"/></div>
+        <div class="form-group"><label for="f-desc">Description</label><textarea id="f-desc" placeholder="Description (optionnelle)"></textarea></div>
+        <div class="form-grid">
+          <div class="form-group" id="col-field"><label for="f-col">Colonne</label>
+            <select id="f-col">
+              <option value="backlog">Backlog</option><option value="todo">To Do</option>
+              <option value="inprogress">In Progress</option><option value="blocked">Blocked</option>
+              <option value="done">Done</option><option value="abandoned">Discarded</option>
+            </select>
+          </div>
+          <div class="form-group"><label for="f-priority">Priorité</label>
+            <select id="f-priority"><option value="low">Basse</option><option value="normal" selected>Normale</option><option value="high">Haute</option></select>
+          </div>
+          <div class="form-group"><label for="f-category">Catégorie</label><select id="f-category"><option value="">— Aucune —</option></select></div>
+          <div class="form-group"><label for="f-recurrence">Récurrence</label>
+            <select id="f-recurrence">
+              <option value="">— Aucune —</option>
+              <option value="daily">Quotidienne</option>
+              <option value="weekly">Hebdomadaire</option>
+              <option value="monthly">Mensuelle</option>
+              <option value="yearly">Annuelle</option>
+            </select>
+          </div>
         </div>
-      </div>
-    </div>
-    <div id="deps-area" style="display:none">
-      <hr class="separator"/>
-      <div class="deps-section">
-        <h3>🔗 Bloquée par</h3>
-        <div class="dep-selected" id="dep-selected"></div>
-        <div class="dep-empty" id="dep-empty">Aucune dépendance. Cette tâche peut démarrer librement.</div>
-        <div class="form-group" style="margin-top:8px">
-          <select id="dep-add-select" onchange="addDependency(this.value)">
-            <option value="">+ Ajouter une tâche prérequise…</option>
-          </select>
+        <div class="form-group"><label for="f-due">Date d'échéance</label>
+          <div class="date-row"><input id="f-due" type="date"/>
+            <button type="button" class="chip-btn" onclick="setDateQuick('f-due',0)">Aujourd'hui</button>
+            <button type="button" class="chip-btn" onclick="setDateQuick('f-due',1)">Demain</button>
+            <button type="button" class="chip-btn" onclick="setDateQuick('f-due',7)">+1 sem.</button>
+            <button type="button" class="chip-btn clear" onclick="setDateQuick('f-due',null)">Effacer</button>
+          </div>
         </div>
-      </div>
-    </div>
-    <div id="comments-area" style="display:none">
-      <hr class="separator"/>
-      <div class="comments-section">
-        <h3>💬 Commentaires</h3>
-        <div id="comments-list"></div>
-        <div class="comment-add">
-          <input id="new-comment" placeholder="Ajouter un commentaire…" onkeydown="if(event.key==='Enter')addComment()"/>
-          <button onclick="addComment()">Envoyer</button>
+        <div class="form-group" id="snooze-field"><label for="f-snooze">💤 Masquer jusqu'au</label>
+          <div class="date-row"><input id="f-snooze" type="date"/>
+            <button type="button" class="chip-btn" onclick="setDateQuick('f-snooze',7)">+1 sem.</button>
+            <button type="button" class="chip-btn" onclick="setDateQuick('f-snooze',30)">+1 mois</button>
+            <button type="button" class="chip-btn clear" onclick="setDateQuick('f-snooze',null)">Effacer</button>
+          </div>
+          <p class="hint">La tâche sera cachée dans le Backlog jusqu'à cette date.</p>
         </div>
+        <div class="form-group"><label>Couleur du post-it</label><div class="color-row" id="color-row"></div></div>
+      </section>
+      <section class="sheet-pane" data-pane="checklist" id="checklist-area">
+        <div class="checklist-section">
+          <h3>☑️ Checklist <span id="checklist-progress" style="font-weight:400;font-size:.8rem;color:var(--muted)"></span></h3>
+          <div id="checklist-list"></div>
+          <div class="checklist-add">
+            <input id="new-checklist-item" placeholder="Ajouter un élément…" onkeydown="if(event.key==='Enter')addChecklistItem()"/>
+            <button onclick="addChecklistItem()">+</button>
+          </div>
+        </div>
+      </section>
+      <section class="sheet-pane" data-pane="deps" id="deps-area">
+        <div class="deps-section">
+          <h3>🔗 Bloquée par</h3>
+          <p class="hint" style="margin:-4px 0 10px">Cette tâche attend que ses prérequis soient terminés (Done ou Discarded). Chaque changement est enregistré aussitôt.</p>
+          <div class="dep-selected" id="dep-selected"></div>
+          <div class="dep-empty" id="dep-empty">Aucun prérequis. Cette tâche peut démarrer librement.</div>
+          <div class="form-group" style="margin-top:8px">
+            <select id="dep-add-select" onchange="addDependency(this.value)">
+              <option value="">+ Ajouter une tâche prérequise…</option>
+            </select>
+          </div>
+        </div>
+      </section>
+      <section class="sheet-pane" data-pane="comments" id="comments-area">
+        <div class="comments-section">
+          <h3>💬 Commentaires</h3>
+          <div id="comments-list"></div>
+          <div class="comment-add">
+            <input id="new-comment" placeholder="Ajouter un commentaire…" onkeydown="if(event.key==='Enter')addComment()"/>
+            <button onclick="addComment()">Envoyer</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="sheet-foot">
+      <div class="sheet-foot-left">
+        <button class="btn btn-danger"  id="btn-delete"  onclick="deleteCurrentTask()">Supprimer</button>
+        <button class="btn btn-archive" id="btn-archive" onclick="archiveCurrentTask()">🗄️ Archiver</button>
       </div>
+      <button class="btn btn-ghost"   id="btn-cancel" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-primary" id="btn-create" onclick="saveTask()">Créer la tâche</button>
+      <button class="btn btn-primary" id="btn-close"  onclick="closeModal()">Fermer</button>
     </div>
   </div>
 </div>
@@ -815,7 +908,7 @@ if(!COLS.some(c=>c.id===tableCol))tableCol="backlog";
 function render(){refreshViewToggle();currentView==="table"?renderTable():renderBoard();}
 
 // ── FILTER STATE ──────────────────────────────────────────────────────────────────
-let activeFilters = { priority: new Set(), category: new Set() };
+let activeFilters = { priority: new Set(), category: new Set(), due: null };   // due: null | "overdue" | "week" | "none"
 let searchQuery = "";
 const LOGIC_MODE = "and";   // "and" | "or" — logic between priority and category groups
 const FILTER_MODE = "dim";  // "hide" | "dim"  — non-matching cards are faded vs removed
@@ -841,7 +934,7 @@ COLORS.forEach(c=>{
   const s=document.createElement("div");
   s.className="color-swatch"+(c===selectedColor?" selected":"");
   s.style.background=c; if(c==="#fff")s.style.border="1.5px solid #e4e4e7";
-  s.onclick=()=>{selectedColor=c;document.querySelectorAll("#color-row .color-swatch").forEach(x=>x.classList.remove("selected"));s.classList.add("selected");};
+  s.onclick=()=>{setColor(c);if(sheetMode==="edit")patchField({color:c});};
   cr.appendChild(s);
 });
 function setColor(c){selectedColor=c;document.querySelectorAll("#color-row .color-swatch").forEach(s=>s.classList.toggle("selected",s.style.backgroundColor===c||s.style.background===c));}
@@ -1119,7 +1212,7 @@ function cancelBlock(){
       // Pile entière déplacée vers Blocked : la redéplacer vers sa colonne d'origine.
       api.patch(`/api/stacks/${cancelAction.sid}/move`,{column:previousCol,position:0}).then(loadBoard).catch(()=>{});
     }else{
-      api.patch(`/api/tasks/${taskIds[0]}`,{column:previousCol}).then(loadBoard).catch(()=>{});
+      api.patch(`/api/tasks/${taskIds[0]}`,{column:previousCol}).then(()=>{loadBoard();if(sheetMode==="edit"&&currentTaskId===taskIds[0])syncSheetColumn(previousCol);}).catch(()=>{});
     }
   }
   pendingBlock=null;
@@ -1134,7 +1227,7 @@ async function confirmBlock(){
     await Promise.all(taskIds.map(id=>
       api.post(`/api/tasks/${id}/comments`,{content:`🚧 [BLOQUÉ le ${dateStr}] — Cause : ${reason}`})
     ));
-    await loadBoard();
+    await loadBoard(); refreshSheetComments();   // the sheet, if open, shows the new comment
   }catch(e){if(e.message!=="unauth")toast("Erreur lors de l'enregistrement du blocage.",true);}
 }
 // ── WIP LIMITS ────────────────────────────────────────────────────────────────
@@ -1228,7 +1321,11 @@ function countStack(stackId){return Object.values(tasks).flat().filter(t=>t.stac
 function renderBoard(){
   const board=document.getElementById("board"); board.innerHTML="";
   if(selectMode)board.classList.add("select-mode");
-  const filterActive=activeFilters.priority.size+activeFilters.category.size>0||!!searchQuery;
+  const filterActive=activeFilters.priority.size+activeFilters.category.size>0||!!activeFilters.due||!!searchQuery;
+  // Empty workspace: a welcome card instead of six bare columns
+  const totalTasks=Object.values(tasks).flat().length;
+  document.getElementById("board-empty").hidden=totalTasks>0;
+  document.getElementById("board-empty-title").textContent=`L'espace ${activeWorkspace==="pro"?"Pro":"Perso"} est vide`;
   const dimMode=FILTER_MODE==="dim";
   COLS.forEach(col=>{
     const allItems=tasks[col.id]||[];
@@ -1555,6 +1652,7 @@ function matchesFilters(t){
   if(!matchesSearch(t))return false;
   const prioActive=activeFilters.priority.size>0;
   const catActive=activeFilters.category.size>0;
+  if(activeFilters.due&&dueState(t)!==activeFilters.due)return false;
   if(!prioActive&&!catActive)return true;
   const prioOk=!prioActive||activeFilters.priority.has(t.priority);
   const catOk=!catActive||(t.category&&activeFilters.category.has(t.category));
@@ -1577,14 +1675,24 @@ function taskOrStackMatches(t){
   if(!t.stack_id)return matchesFilters(t);
   return Object.values(tasks).flat().some(x=>x.stack_id===t.stack_id&&matchesFilters(x));
 }
+// "overdue": past and not finished · "week": within 7 days · "none": no due date
+function dueState(t){
+  if(!t.due_date)return "none";
+  const today=new Date().toISOString().slice(0,10);
+  const limit=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+  const terminal=t.column==="done"||t.column==="abandoned";
+  if(t.due_date<today)return terminal?"past":"overdue";
+  return t.due_date<=limit?"week":"later";
+}
+function toggleDueFilter(value){activeFilters.due=activeFilters.due===value?null:value;render();}
 function toggleFilter(group,value){
   if(activeFilters[group].has(value))activeFilters[group].delete(value);
   else activeFilters[group].add(value);
   render();
 }
 function clearAllFilters(){
-  if(activeFilters.priority.size===0&&activeFilters.category.size===0&&!searchQuery)return;
-  activeFilters.priority.clear(); activeFilters.category.clear();
+  if(activeFilters.priority.size===0&&activeFilters.category.size===0&&!activeFilters.due&&!searchQuery)return;
+  activeFilters.priority.clear(); activeFilters.category.clear(); activeFilters.due=null;
   clearSearch();
 }
 function toggleFilterExpanded(){
@@ -1625,7 +1733,19 @@ function refreshFilterBar(){
     });
   }
   // Status
-  const totalActive=activeFilters.priority.size+activeFilters.category.size+(searchQuery?1:0);
+  // Due-date chips (single choice)
+  const dGroup=document.getElementById("filter-due-group");
+  dGroup.innerHTML=`<span class="filter-label">📅 Échéance</span>`;
+  const dueCount={overdue:0,week:0,none:0};
+  all.forEach(t=>{const st=dueState(t); if(st in dueCount)dueCount[st]++;});
+  [["overdue","⚠️ En retard"],["week","Cette semaine"],["none","Sans échéance"]].forEach(([id,label])=>{
+    const chip=document.createElement("button"); chip.type="button";
+    chip.className="filter-chip"+(id==="overdue"?" prio-high":"")+(activeFilters.due===id?" active":"");
+    chip.innerHTML=`${label}<span class="chip-count">${dueCount[id]}</span>`;
+    chip.onclick=()=>toggleDueFilter(id);
+    dGroup.appendChild(chip);
+  });
+  const totalActive=activeFilters.priority.size+activeFilters.category.size+(activeFilters.due?1:0)+(searchQuery?1:0);
   document.getElementById("filter-clear-btn").disabled=totalActive===0;
   const badge=document.getElementById("filter-toggle-badge");
   badge.textContent=totalActive; badge.classList.toggle("empty",totalActive===0);
@@ -1787,10 +1907,24 @@ function blockReasonShort(raw){
   return m?m[1]:raw.replace(/^🚧\s*/,"");
 }
 function depTag(t){
-  const d=t.deps; if(!d||!d.total)return"";
-  if(d.open>0)
-    return `<span class="tag dep-blocked" title="Bloquée par ${d.open} tâche(s) non terminée(s)">🔒 ${d.open}/${d.total}</span>`;
-  return `<span class="tag dep-tag" title="${d.total} dépendance(s), toutes terminées">🔗 ${d.total} ✓</span>`;
+  const d=t.deps; if(!d||!d.total||d.open>0)return"";   // an open prerequisite shows as a sticker instead
+  return `<span class="tag dep-tag" title="${d.total} prérequis, tous terminés">🔗 ${d.total} ✓</span>`;
+}
+// Waiting on unfinished prerequisites: a sticker naming them (distinct from a filtered-out card)
+function depSticker(t,colId){
+  const d=t.deps; const col=t.column||colId;
+  if(!d||!d.open||col==="done"||col==="abandoned")return"";
+  const names=(d.waiting||[]).slice(0,2).map(esc).join(", ")+((d.waiting||[]).length>2?` +${d.waiting.length-2}`:"");
+  return `<div class="dep-sticker" title="Bloquée par ${d.open} prérequis non terminé(s)">🔒 <span>Attend : ${names||d.open+" prérequis"}</span></div>`;
+}
+function dueLine(t,due,overdue,dueStr){
+  if(!due)return"";
+  const today=new Date(); today.setHours(0,0,0,0);
+  const days=Math.round((due-today)/86400000);
+  const terminal=t.column==="done"||t.column==="abandoned";
+  if(overdue)return `<div class="due-date overdue">📅 ⚠️ ${dueStr}</div>`;
+  if(!terminal&&days<=3)return `<div class="due-date soon" title="Échéance proche">⏳ ${days===0?"Aujourd'hui":days===1?"Demain":`Dans ${days} jours`} · ${dueStr}</div>`;
+  return `<div class="due-date">📅 ${dueStr}</div>`;
 }
 function makeCard(t,colId,isTop){
   const card=document.createElement("div");
@@ -1821,16 +1955,18 @@ function makeCard(t,colId,isTop){
       </div>
     </div>
     <div class="card-meta">
-      <span class="tag priority-${t.priority}">${{low:"Basse",normal:"Normale",high:"Haute"}[t.priority]}</span>
+      ${t.priority!=="normal"?`<span class="tag priority-${t.priority}">${{low:"Basse",high:"Haute"}[t.priority]||""}</span>`:""}
       ${t.category?`<span class="tag">${esc(t.category)}</span>`:""}
       ${isSnoozedNow?`<span class="tag" title="Masquée jusqu'au ${new Date(t.snooze_until+'T00:00:00').toLocaleDateString('fr-FR')}">💤</span>`:""}
       ${t.recurrence?`<span class="tag recurrence-tag" title="Récurrence : ${{daily:"quotidienne",weekly:"hebdomadaire",monthly:"mensuelle",yearly:"annuelle"}[t.recurrence]||t.recurrence}">♻️</span>`:""}
       ${t.checklist_count?.total>0?`<span class="tag checklist-progress" title="Checklist">${t.checklist_count.done}/${t.checklist_count.total} ✓</span>`:""}
       ${depTag(t)}
     </div>
-    ${due?`<div class="due-date${overdue?" overdue":""}">📅 ${overdue?"⚠️ ":""}${dueStr}</div>`:""}
+    ${dueLine(t,due,overdue,dueStr)}
     ${t.description?`<div style="font-size:.78rem;color:#52525b;margin-top:5px">${esc(t.description).substring(0,80)}${t.description.length>80?"…":""}</div>`:""}
-    ${reason?`<div class="blocked-sticker">🚧 <span>${esc(blockReasonShort(reason))}</span></div>`:""}`;
+    ${reason?`<div class="blocked-sticker">🚧 <span>${esc(blockReasonShort(reason))}</span></div>`:""}
+    ${depSticker(t,colId)}`;
+  if(!isTouch())card.title="Double-clic pour ouvrir · glisser pour déplacer";
   card.addEventListener("click",e=>{if(e.target.closest(".card-actions"))return;if(selectMode)toggleCardSelect(t.id);else if(isTouch())openEdit(t.id);});
   card.addEventListener("dblclick",e=>{if(selectMode)return;if(e.target.closest(".card-actions"))return;openEdit(t.id);});
   card.addEventListener("dragstart",e=>{if(selectMode){e.preventDefault();return;}draggedId=t.id;draggedFromCol=t.column||colId;draggedStackId=null;setTimeout(()=>card.classList.add("dragging"),0);e.dataTransfer.effectAllowed="move";});
@@ -1866,14 +2002,15 @@ function makeStackCard(t,colId,isTop){
       </div>
     </div>
     <div class="card-meta">
-      <span class="tag priority-${t.priority}">${{low:"Basse",normal:"Normale",high:"Haute"}[t.priority]}</span>
+      ${t.priority!=="normal"?`<span class="tag priority-${t.priority}">${{low:"Basse",high:"Haute"}[t.priority]||""}</span>`:""}
       ${t.category?`<span class="tag">${esc(t.category)}</span>`:""}
       ${t.recurrence?`<span class="tag recurrence-tag" title="Récurrence : ${{daily:"quotidienne",weekly:"hebdomadaire",monthly:"mensuelle",yearly:"annuelle"}[t.recurrence]||t.recurrence}">♻️</span>`:""}
       ${t.checklist_count?.total>0?`<span class="tag checklist-progress" title="Checklist">${t.checklist_count.done}/${t.checklist_count.total} ✓</span>`:""}
       ${depTag(t)}
     </div>
-    ${due?`<div class="due-date${overdue?" overdue":""}">📅 ${overdue?"⚠️ ":""}${dueStr}</div>`:""}
+    ${dueLine(t,due,overdue,dueStr)}
     ${reason?`<div class="blocked-sticker">🚧 <span>${esc(blockReasonShort(reason))}</span></div>`:""}
+    ${depSticker(t,colId)}
     <div class="stack-controls">
       <button class="stack-ctrl-btn" onclick="openStackPanel('${stackId}')">📋 Voir la pile (${count})</button>
       <button class="stack-ctrl-btn" onclick="unstackDirect('${stackId}')">🗂️ Désempiler</button>
@@ -2079,54 +2216,116 @@ async function applyBulk(){
 }
 
 // ── SINGLE TASK MODAL ─────────────────────────────────────────────────────────
+let sheetMode=null;          // "new" | "edit"
+let sheetLoading=false;      // true while fields are being filled: no autosave then
+let _saveTimer=null;
+function showSheetTab(name){
+  document.querySelectorAll("#sheet-tabs [data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  document.querySelectorAll("#sheet .sheet-pane").forEach(p=>p.classList.toggle("active",p.dataset.pane===name));
+}
+function setSaveState(state){
+  const el=document.getElementById("save-state"); clearTimeout(_saveTimer);
+  el.className="save-state"+(state==="ok"?" ok":state==="err"?" err":"");
+  el.textContent=state==="saving"?"Enregistrement…":state==="ok"?"✓ Enregistré":state==="err"?"Non enregistré":"";
+  if(state==="ok")_saveTimer=setTimeout(()=>{el.textContent="";},1800);
+}
+function fillSheet(t){
+  sheetLoading=true;
+  document.getElementById("f-title").value=t.title||"";
+  document.getElementById("f-desc").value=t.description||"";
+  document.getElementById("f-col").value=t.column||"backlog";
+  document.getElementById("f-priority").value=t.priority||"normal";
+  populateCategorySelect(document.getElementById("f-category"),t.category||"");
+  document.getElementById("f-due").value=t.due_date||"";
+  document.getElementById("f-recurrence").value=t.recurrence||"";
+  document.getElementById("f-snooze").value=t.snooze_until||"";
+  document.getElementById("snooze-field").style.display=(t.column||"backlog")==="backlog"?"block":"none";
+  setColor(t.color||COLORS[0]);
+  sheetLoading=false;
+}
+function setDateQuick(fieldId,days){
+  const inp=document.getElementById(fieldId);
+  inp.value=days===null?"":new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+  inp.dispatchEvent(new Event("change",{bubbles:true}));
+}
 function openNew(){
-  if(selectMode)return; currentTaskId=null;
-  document.getElementById("modal-title").textContent="Nouvelle tâche";
-  document.getElementById("f-title").value=""; document.getElementById("f-desc").value="";
+  if(selectMode)return; currentTaskId=null; sheetMode="new";
+  const sheet=document.getElementById("sheet"); sheet.classList.add("mode-new"); sheet.classList.remove("mode-edit");
+  document.getElementById("modal-title").textContent="Nouvelle tâche"; setSaveState("");
   // New tasks default to the backlog; from the table view they land in the
   // column being shown, so the selector is revealed when that isn't the backlog.
   const presetCol=currentView==="table"?tableCol:"backlog";
-  document.getElementById("f-col").value=presetCol;
+  fillSheet({column:presetCol,color:COLORS[0]});
   document.getElementById("col-field").style.display=presetCol==="backlog"?"none":"block";
-  document.getElementById("f-priority").value="normal";
-  populateCategorySelect(document.getElementById("f-category"),"");
-  document.getElementById("f-due").value=""; document.getElementById("f-recurrence").value="";
-  document.getElementById("f-snooze").value=""; document.getElementById("snooze-field").style.display="block";
-  document.getElementById("btn-delete").style.display="none";
-  document.getElementById("btn-archive").style.display="none";
-  document.getElementById("checklist-area").style.display="none";
-  document.getElementById("deps-area").style.display="none";
-  document.getElementById("comments-area").style.display="none";
-  editDeps=[];
-  setColor(COLORS[0]); document.getElementById("overlay").classList.add("open");
+  editDeps=[]; showSheetTab("details");
+  document.getElementById("overlay").classList.add("open");
   setTimeout(()=>document.getElementById("f-title").focus(),50);
 }
 async function openEdit(id){
   if(selectMode){toggleCardSelect(id);return;}
   try{
-    const t=await api.get(`/api/tasks/${id}`); currentTaskId=id;
-    document.getElementById("modal-title").textContent="Modifier la tâche";
-    document.getElementById("f-title").value=t.title; document.getElementById("f-desc").value=t.description||"";
-    document.getElementById("f-col").value=t.column; document.getElementById("col-field").style.display="block";
-    document.getElementById("f-priority").value=t.priority||"normal";
-    populateCategorySelect(document.getElementById("f-category"),t.category||"");
-    document.getElementById("f-due").value=t.due_date||"";
-    document.getElementById("f-recurrence").value=t.recurrence||"";
-    document.getElementById("f-snooze").value=t.snooze_until||"";
-    document.getElementById("snooze-field").style.display=t.column==="backlog"?"block":"none";
-    document.getElementById("btn-delete").style.display="inline-flex";
+    const t=await api.get(`/api/tasks/${id}`); currentTaskId=id; sheetMode="edit";
+    const sheet=document.getElementById("sheet"); sheet.classList.add("mode-edit"); sheet.classList.remove("mode-new");
+    document.getElementById("modal-title").textContent="Tâche"; setSaveState("");
+    fillSheet(t);
+    document.getElementById("col-field").style.display="block";
     document.getElementById("btn-archive").style.display=ARCHIVABLE.includes(t.column)?"inline-flex":"none";
-    setColor(t.color||COLORS[0]); document.getElementById("comments-area").style.display="block";
-    document.getElementById("checklist-area").style.display="block";
     renderChecklist(t.checklist||[]);
     editDeps=(t.depends_on||[]).map(d=>({id:d.id,title:d.title,column:d.column}));
-    document.getElementById("deps-area").style.display="block";
     renderDepEditor();
-    renderComments(t.comments||[]); document.getElementById("overlay").classList.add("open");
+    renderComments(t.comments||[]);
+    showSheetTab("details");
+    document.getElementById("overlay").classList.add("open");
   }catch(e){if(e.message!=="unauth")toast("Impossible de charger la tâche.",true);}
 }
+// ── Autosave (edit mode): each field is saved when it changes ──
+async function patchField(patch){
+  if(sheetMode!=="edit"||!currentTaskId||sheetLoading)return;
+  setSaveState("saving");
+  try{
+    const t=await api.patch(`/api/tasks/${currentTaskId}`,patch);
+    setSaveState("ok");
+    document.getElementById("btn-archive").style.display=ARCHIVABLE.includes(t.column)?"inline-flex":"none";
+    document.getElementById("snooze-field").style.display=t.column==="backlog"?"block":"none";
+    loadBoard();
+  }catch(e){
+    setSaveState("err");   // the toast comes from apiFetch; put the server's values back
+    const t=await api.get(`/api/tasks/${currentTaskId}`).catch(()=>null);
+    if(t)fillSheet(t);
+  }
+}
+function syncSheetColumn(col){
+  sheetLoading=true; document.getElementById("f-col").value=col; sheetLoading=false;
+  document.getElementById("snooze-field").style.display=col==="backlog"?"block":"none";
+  document.getElementById("btn-archive").style.display=ARCHIVABLE.includes(col)?"inline-flex":"none";
+}
+async function refreshSheetComments(){
+  if(sheetMode!=="edit"||!currentTaskId)return;
+  const t=await api.get(`/api/tasks/${currentTaskId}`).catch(()=>null);
+  if(t)renderComments(t.comments||[]);
+}
+async function sheetChangeColumn(newCol){
+  if(sheetMode!=="edit"||!currentTaskId||sheetLoading)return;
+  const prevCol=findTaskCol(currentTaskId);
+  if(newCol===prevCol)return;
+  await patchField({column:newCol});
+  if(newCol==="blocked"&&prevCol!=="blocked"){openBlockModal(currentTaskId,prevCol);return;}   // asks for the cause, above the sheet
+  if(prevCol==="blocked"&&newCol!=="blocked"){await handleUnblock(currentTaskId,newCol).catch(()=>{});await refreshSheetComments();}
+}
+(function bindSheetAutosave(){
+  const on=(id,ev,fn)=>document.getElementById(id).addEventListener(ev,fn);
+  on("f-title","change",e=>{const v=e.target.value.trim();if(!v){toast("Le titre ne peut pas être vide.",true);if(sheetMode==="edit")api.get(`/api/tasks/${currentTaskId}`).then(fillSheet).catch(()=>{});return;}patchField({title:v});});
+  on("f-desc","change",e=>patchField({description:e.target.value}));
+  on("f-priority","change",e=>patchField({priority:e.target.value}));
+  on("f-category","change",e=>patchField({category:e.target.value}));
+  on("f-recurrence","change",e=>patchField({recurrence:e.target.value}));   // "" clears it
+  on("f-due","change",e=>patchField({due_date:e.target.value}));             // "" clears it
+  on("f-snooze","change",e=>patchField({snooze_until:e.target.value}));
+  on("f-col","change",e=>sheetChangeColumn(e.target.value));
+})();
 function renderComments(comments){
   const list=document.getElementById("comments-list");
+  document.getElementById("tab-n-comments").textContent=comments.length||"";
   list.innerHTML=comments.length===0?`<p style="font-size:.78rem;color:#a1a1aa">Aucun commentaire.</p>`:"";
   comments.forEach(c=>{
     const sys=c.content.startsWith("🚧")||c.content.startsWith("✅");
@@ -2186,6 +2385,7 @@ function renderChecklist(items){
   });
   const total=items.length, done=items.filter(i=>i.checked).length;
   document.getElementById("checklist-progress").textContent=total>0?`${done}/${total}`:"";
+  document.getElementById("tab-n-checklist").textContent=total>0?`${done}/${total}`:"";
 }
 function startEditChecklistItem(row,item){
   if(row.querySelector(".ci-edit"))return;
@@ -2269,6 +2469,7 @@ function renderDepEditor(){
     chip.appendChild(btn); wrap.appendChild(chip);
   });
   empty.style.display=editDeps.length?"none":"block";
+  document.getElementById("tab-n-deps").textContent=editDeps.length||"";
   // Populate candidate dropdown: every other non-archived task not already selected
   const sel=document.getElementById("dep-add-select");
   const chosen=new Set(editDeps.map(d=>d.id));
@@ -2284,28 +2485,39 @@ function addDependency(idStr){
     const t=Object.values(tasks).flat().find(x=>x.id===id);
     if(t)editDeps.push({id:t.id,title:t.title,column:t.column});
   }
-  renderDepEditor();
+  renderDepEditor(); saveDeps();
 }
 function removeDependency(id){
   editDeps=editDeps.filter(d=>d.id!==id);
-  renderDepEditor();
+  renderDepEditor(); saveDeps();
+}
+async function saveDeps(){
+  if(sheetMode!=="edit"||!currentTaskId)return;
+  setSaveState("saving");
+  try{
+    await api.put(`/api/tasks/${currentTaskId}/dependencies`,{depends_on:editDeps.map(d=>d.id)});
+    setSaveState("ok"); loadBoard();
+  }catch(e){
+    if(e.message!=="unauth")toast("Prérequis refusé : cela créerait une dépendance circulaire.",true);
+    setSaveState("err");
+    const t=await api.get(`/api/tasks/${currentTaskId}`).catch(()=>null);
+    if(t){editDeps=(t.depends_on||[]).map(d=>({id:d.id,title:d.title,column:d.column}));renderDepEditor();}
+  }
 }
 
-function closeModal(){document.getElementById("overlay").classList.remove("open");currentTaskId=null;loadBoard();}
+function closeModal(){
+  // A field still focused has not fired "change" yet: blur it so its edit is saved first.
+  if(document.activeElement&&document.getElementById("overlay").contains(document.activeElement))document.activeElement.blur();
+  document.getElementById("overlay").classList.remove("open");currentTaskId=null;sheetMode=null;loadBoard();
+}
+// Creation only: in edit mode every field saves itself.
 async function saveTask(){
   const title=document.getElementById("f-title").value.trim(); if(!title){document.getElementById("f-title").focus();return;}
-  const newCol=document.getElementById("f-col").value;
-  const payload={title,description:document.getElementById("f-desc").value,column:newCol,priority:document.getElementById("f-priority").value,category:document.getElementById("f-category").value,due_date:document.getElementById("f-due").value||null,color:selectedColor,recurrence:document.getElementById("f-recurrence").value||null,snooze_until:document.getElementById("f-snooze").value};
+  const payload={title,description:document.getElementById("f-desc").value,column:document.getElementById("f-col").value,priority:document.getElementById("f-priority").value,category:document.getElementById("f-category").value,due_date:document.getElementById("f-due").value||null,color:selectedColor,recurrence:document.getElementById("f-recurrence").value||null,snooze_until:document.getElementById("f-snooze").value};
   try{
-    if(currentTaskId){
-      const prevCol=findTaskCol(currentTaskId); await api.patch(`/api/tasks/${currentTaskId}`,payload);
-      try{await api.put(`/api/tasks/${currentTaskId}/dependencies`,{depends_on:editDeps.map(d=>d.id)});}
-      catch(err){if(err.message!=="unauth")toast("Impossible d'enregistrer les dépendances (dépendance circulaire ?).",true);}
-      if(newCol==="blocked"&&prevCol!=="blocked"){closeModal();openBlockModal(currentTaskId,prevCol);return;}
-      else if(prevCol==="blocked"&&newCol!=="blocked"){await handleUnblock(currentTaskId,newCol);}
-    }else{await api.post("/api/tasks",payload);}
-    closeModal();
-  }catch(e){if(e.message!=="unauth")toast("Erreur lors de l'enregistrement.",true);}
+    const t=await api.post("/api/tasks",payload);
+    closeModal(); toast(`Tâche créée dans ${COLS.find(c=>c.id===t.column)?.label||t.column}.`);
+  }catch(e){if(e.message!=="unauth")toast("Erreur lors de la création.",true);}
 }
 async function deleteCurrentTask(){
   if(!currentTaskId||!confirm("Supprimer ?"))return;

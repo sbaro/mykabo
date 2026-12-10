@@ -14,11 +14,22 @@
   }
   *{box-sizing:border-box;margin:0;padding:0;}
   body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;}
+  :root{--header-h:56px;}
   header{background:var(--col-header);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
   header h1{font-size:1.15rem;font-weight:600;letter-spacing:.5px;}
-  #today{font-size:.82rem;color:#a1a1aa;}
-  .header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
-  .hdr-btn{background:rgba(255,255,255,.1);border:none;color:#fff;border-radius:7px;padding:6px 13px;cursor:pointer;font-size:.8rem;display:flex;align-items:center;gap:6px;transition:background .15s;white-space:nowrap;}
+  .header-right{margin-left:auto;display:flex;align-items:center;gap:10px;position:relative;}
+  .hdr-primary{display:flex;align-items:center;gap:10px;}
+  .hdr-btn{background:rgba(255,255,255,.1);border:none;color:#fff;border-radius:7px;padding:6px 13px;cursor:pointer;font-size:.8rem;display:inline-flex;align-items:center;gap:6px;transition:background .15s;white-space:nowrap;font-family:var(--font);}
+  .hdr-more{padding:6px 11px;font-size:1.05rem;line-height:1;font-weight:700;}
+  .hdr-more[aria-expanded="true"]{background:rgba(255,255,255,.28);}
+  /* "More" menu: the rarely used actions, and on phones every header action */
+  .hdr-menu{position:absolute;top:calc(100% + 8px);right:0;min-width:230px;background:#fff;color:var(--text);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.22);padding:6px;z-index:120;}
+  .hdr-menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-radius:7px;padding:9px 12px;font-size:.85rem;font-family:var(--font);color:var(--text);cursor:pointer;}
+  .hdr-menu button:hover,.hdr-menu button:focus-visible{background:#f4f4f5;outline:none;}
+  .hdr-menu button.active{color:var(--accent);font-weight:600;}
+  .hdr-menu button .kbd-hint{margin-left:auto;font-size:.7rem;color:var(--muted);border:1px solid #e4e4e7;border-radius:4px;padding:0 5px;}
+  .hdr-menu hr{border:none;border-top:1px solid #f4f4f5;margin:6px 4px;}
+  .hdr-menu .danger{color:var(--danger);}
   .hdr-btn:hover{background:rgba(255,255,255,.22);}
   .hdr-btn.active{background:var(--accent);}
   /* Workspace (perso/pro) segmented toggle */
@@ -41,7 +52,13 @@
   .mt-btn.stack-btn{background:rgba(139,92,246,.35);}
   .mt-btn.stack-btn:hover{background:rgba(139,92,246,.55);}
   /* Board */
-  .board{display:flex;gap:16px;padding:24px;overflow-x:auto;min-height:calc(100vh - 56px);align-items:flex-start;}
+  .board{display:flex;gap:16px;padding:24px;overflow-x:auto;min-height:calc(100vh - var(--header-h));align-items:flex-start;}
+  /* Phone column strip: one column fills the screen, the strip jumps between them */
+  .col-nav{display:none;position:sticky;top:calc(var(--header-h) + 50px);z-index:85;background:var(--bg);padding:8px 12px 0;gap:6px;overflow-x:auto;scrollbar-width:none;}
+  .col-nav::-webkit-scrollbar{display:none;}
+  .col-nav button{flex-shrink:0;border:none;border-radius:99px;padding:6px 12px;font-size:.74rem;font-weight:700;font-family:var(--font);letter-spacing:.3px;color:#fff;opacity:.55;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .col-nav button.active{opacity:1;box-shadow:0 2px 8px rgba(0,0,0,.18);}
+  .col-nav button .n{background:rgba(0,0,0,.2);border-radius:99px;padding:0 6px;font-size:.68rem;}
   .column{background:var(--col-bg);border-radius:var(--radius);min-width:260px;width:260px;flex-shrink:0;display:flex;flex-direction:column;}
   .col-header{padding:12px 14px;font-weight:700;font-size:.82rem;letter-spacing:.8px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;border-radius:var(--radius) var(--radius) 0 0;}
   .col-header .badge{background:rgba(0,0,0,.15);border-radius:99px;padding:2px 8px;font-size:.72rem;}
@@ -77,7 +94,14 @@
   .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
   .card-title{font-weight:600;font-size:.9rem;line-height:1.3;flex:1;}
   .card-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s;flex-shrink:0;}
-  .card:hover .card-actions{opacity:1;}
+  .card:hover .card-actions,.card:focus-within .card-actions{opacity:1;}
+  .card-actions .touch-only{display:none;}
+  @media (hover:none){
+    .card-actions{opacity:1;}
+    .card-actions button{width:32px;height:32px;font-size:.9rem;}
+    .card-actions .touch-only{display:flex;}
+    .wip-cfg{opacity:.7;}
+  }
   .select-mode .card-actions{display:none;}
   .card-actions button{background:rgba(0,0,0,.1);border:none;border-radius:5px;width:24px;height:24px;cursor:pointer;font-size:.75rem;display:flex;align-items:center;justify-content:center;transition:background .15s;}
   .card-actions button:hover{background:rgba(0,0,0,.25);}
@@ -256,7 +280,9 @@
   .login-remember input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;}
   .login-remember label{cursor:pointer;user-select:none;}
   /* ── Filter bar ────────────────────────────────────────────────────────── */
-  .filter-bar{background:#fff;border-bottom:1px solid #e4e4e7;padding:9px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:56px;z-index:90;min-height:50px;}
+  .filter-bar{background:#fff;border-bottom:1px solid #e4e4e7;padding:9px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:var(--header-h);z-index:90;min-height:50px;}
+  .filter-status .today{color:var(--muted);font-size:.78rem;}
+  .filter-status .today::first-letter{text-transform:uppercase;}
   .filter-bar.hidden{display:none;}
   .filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
   .filter-label{font-size:.68rem;font-weight:700;letter-spacing:.85px;text-transform:uppercase;color:var(--muted);margin-right:3px;user-select:none;display:inline-flex;align-items:center;gap:4px;}
@@ -376,13 +402,43 @@
   .tv-badge.dep{background:#fee2e2;color:#b91c1c;}
   .tv-badge.snooze{background:#e0e7ff;color:#3730a3;}
   .tv-empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:.85rem;font-style:italic;}
-  @media(max-width:600px){
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;animation-iteration-count:1!important;scroll-behavior:auto!important;}
+  }
+  @media(max-width:1180px){
+    .hdr-primary .lbl{display:none;}           /* icon-only header actions on narrow laptops */
+    .hdr-primary .hdr-btn{padding:6px 9px;font-size:.95rem;}
+  }
+  @media(max-width:900px){
+    .filter-status .today{display:none;}
+  }
+  @media(max-width:700px){
+    header{padding:8px 12px;gap:8px;flex-wrap:wrap;}
+    header h1{font-size:1rem;}
+    header svg{width:24px;height:24px;}
+    .header-right{margin-left:auto;}
+    .hdr-primary{display:none;}             /* these actions live in the ⋯ menu on phones */
+    .ws-toggle,.view-toggle{order:10;}       /* second row: the two switches */
+    .ws-toggle.visible,.view-toggle.visible{flex:1;}
+    .ws-toggle button,.view-toggle button{flex:1;justify-content:center;padding:6px 8px;font-size:.78rem;}
+    .hdr-menu{position:fixed;left:12px;right:12px;top:calc(var(--header-h) + 8px);min-width:0;}
+    .filter-bar{padding:8px 12px;gap:8px;}
+    .filter-bar.expanded .filter-status{margin-left:0;width:100%;justify-content:space-between;}
+    .col-nav{display:flex;}
+    .board{padding:10px 12px 90px;gap:12px;scroll-snap-type:x mandatory;scroll-padding:0 12px;min-height:0;}
+    .column{width:calc(100vw - 24px);min-width:calc(100vw - 24px);scroll-snap-align:start;}
+    .card-title{font-size:.95rem;}
+    .multi-toolbar{flex-wrap:wrap;justify-content:center;bottom:12px;width:calc(100% - 24px);gap:6px;padding:10px;}
+    .multi-toolbar .mt-btn{padding:7px 10px;font-size:.78rem;}
+    /* sheets take the whole screen instead of floating in a box */
+    .overlay{padding:0;align-items:stretch;}
+    .overlay .modal{max-width:none;width:100%;max-height:none;height:100dvh;border-radius:0;padding:18px 16px 28px;}
+    .block-overlay{padding:0;align-items:flex-end;}
+    .block-modal{max-width:none;width:100%;border-radius:14px 14px 0 0;}
+    .side-drawer{max-width:100%;padding:22px 16px;}
+    .login-box{padding:28px 20px;}
     .table-view{padding:12px;}.tv-wrap{max-height:calc(100vh - 150px);}
-    .board{padding:12px;gap:12px;}.column{min-width:240px;width:240px;}
-    header h1{font-size:1rem;}.side-drawer{max-width:100%;}
-    .multi-toolbar{flex-wrap:wrap;justify-content:center;bottom:12px;width:calc(100% - 24px);}
-    .filter-bar{padding:8px 12px;gap:8px;top:54px;}
-    .filter-status{margin-left:0;width:100%;justify-content:space-between;}
+    .kbd-box{padding:20px;}
   }
 </style>
 </head>
@@ -407,16 +463,15 @@
     <button id="view-table" onclick="switchView('table')" type="button" title="Vue tableau">▤ Tableau</button>
   </div>
   <div class="header-right">
-    <span id="today"></span>
-    <button class="hdr-btn" id="select-mode-btn" style="display:none" onclick="toggleSelectMode()">☑️ Sélection</button>
-    <button class="hdr-btn" id="categories-btn"  style="display:none" onclick="openCategoriesPanel()">🏷️ Catégories</button>
-    <button class="hdr-btn" id="snooze-btn"      style="display:none" onclick="toggleShowSnoozed()">💤 <span id="snooze-label"></span></button>
-    <button class="hdr-btn" id="archive-btn"     style="display:none" onclick="openArchive()">🗄️ Archives</button>
-    <button class="hdr-btn" id="export-btn"      style="display:none" onclick="exportData()">📤 Export</button>
-    <button class="hdr-btn" id="import-btn"      style="display:none" onclick="triggerImport()">📥 Import</button>
+    <div class="hdr-primary">
+      <button class="hdr-btn" id="select-mode-btn" style="display:none" onclick="toggleSelectMode()" title="Sélection (S)">☑️<span class="lbl"> Sélection</span></button>
+      <button class="hdr-btn" id="categories-btn"  style="display:none" onclick="openCategoriesPanel()" title="Catégories">🏷️<span class="lbl"> Catégories</span></button>
+      <button class="hdr-btn" id="snooze-btn"      style="display:none" onclick="toggleShowSnoozed()" title="Tâches masquées du Backlog">💤<span class="lbl" id="snooze-label"></span></button>
+      <button class="hdr-btn" id="archive-btn"     style="display:none" onclick="openArchive()" title="Archives">🗄️<span class="lbl"> Archives</span></button>
+    </div>
+    <button class="hdr-btn hdr-more" id="more-btn" style="display:none" onclick="toggleHeaderMenu(event)" aria-haspopup="menu" aria-expanded="false" title="Plus d'actions">⋯</button>
+    <div class="hdr-menu" id="hdr-menu" role="menu" hidden></div>
     <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImportFile(event)"/>
-    <button class="hdr-btn" id="account-btn"     style="display:none" onclick="openAccountModal()">👤 Compte</button>
-    <button class="hdr-btn" id="logout-btn"       style="display:none" onclick="logout()">⏻ Déconnexion</button>
   </div>
 </header>
 
@@ -472,11 +527,13 @@
     <span class="filter-label">🏷️ Catégorie</span>
   </div>
   <div class="filter-status">
+    <span class="today" id="today"></span>
     <span class="matches" id="filter-matches"></span>
     <button class="filter-clear" id="filter-clear-btn" onclick="clearAllFilters()" type="button" disabled>↺ Tout effacer</button>
   </div>
 </div>
 
+<nav class="col-nav" id="col-nav" aria-label="Colonnes"></nav>
 <div class="board" id="board"></div>
 
 <!-- Table view -->
@@ -821,14 +878,15 @@ function showLogin(){
   document.getElementById("filter-bar").classList.add("hidden");
   document.getElementById("ws-toggle").classList.remove("visible");
   document.getElementById("view-toggle").classList.remove("visible");
-  ["logout-btn","archive-btn","categories-btn","select-mode-btn","account-btn","snooze-btn","export-btn","import-btn"].forEach(id=>document.getElementById(id).style.display="none");
+  closeHeaderMenu();
+  ["archive-btn","categories-btn","select-mode-btn","snooze-btn","more-btn"].forEach(id=>document.getElementById(id).style.display="none");
 }
 function hideLogin(){
   document.getElementById("login-screen").classList.remove("visible");
   document.getElementById("filter-bar").classList.remove("hidden");
   document.getElementById("ws-toggle").classList.add("visible");
   document.getElementById("view-toggle").classList.add("visible");
-  ["logout-btn","archive-btn","categories-btn","select-mode-btn","account-btn","export-btn","import-btn"].forEach(id=>document.getElementById(id).style.display="inline-flex");
+  ["archive-btn","categories-btn","select-mode-btn","more-btn"].forEach(id=>document.getElementById(id).style.display="");
 }
 let activeWorkspace="perso";
 function refreshWorkspaceToggle(){
@@ -1130,7 +1188,7 @@ function refreshSnoozeBtn(){
   btn.style.display=(count>0||showSnoozed)?"inline-flex":"none";
   btn.classList.toggle("active",showSnoozed);
   const lbl=document.getElementById("snooze-label");
-  if(lbl)lbl.textContent=showSnoozed?`Masquer (${count})`:`${count} masquée${count>1?"s":""}`;
+  if(lbl)lbl.textContent=" "+(showSnoozed?`Masquer ${count>1?"les "+count+" tâches":"la tâche"}`:`${count} tâche${count>1?"s":""} masquée${count>1?"s":""}`);
 }
 function toggleShowSnoozed(){showSnoozed=!showSnoozed;render();}
 
@@ -1226,6 +1284,7 @@ function renderBoard(){
     }
     setupColDrop(body,col.id);
   });
+  renderColNav();
   refreshFilterBar();
   refreshSnoozeBtn();
 }
@@ -1754,6 +1813,7 @@ function makeCard(t,colId,isTop){
     <div class="card-check">${selectedIds.has(t.id)?"✓":""}</div>
     <div class="card-top"><div class="card-title">${esc(t.title)}</div>
       <div class="card-actions">
+        <button class="touch-only" title="Déplacer vers une colonne" onclick="moveTaskTouch(event,[${t.id}])">📂</button>
         ${isTop?"":`<button title="Remonter en haut de la colonne" onclick="moveTaskToTop(event,${t.id})">⬆️</button>`}
         ${promoteLabel?`<button title="→ ${promoteLabel}" onclick="promoteTask(event,${t.id},'${t.column||colId}')">${PROMOTE_ICON[t.column||colId]||"→"}</button>`:""}
         ${canArchive?`<button title="Archiver" onclick="quickArchive(event,${t.id})">🗄️</button>`:""}
@@ -1771,7 +1831,7 @@ function makeCard(t,colId,isTop){
     ${due?`<div class="due-date${overdue?" overdue":""}">📅 ${overdue?"⚠️ ":""}${dueStr}</div>`:""}
     ${t.description?`<div style="font-size:.78rem;color:#52525b;margin-top:5px">${esc(t.description).substring(0,80)}${t.description.length>80?"…":""}</div>`:""}
     ${reason?`<div class="blocked-sticker">🚧 <span>${esc(blockReasonShort(reason))}</span></div>`:""}`;
-  card.addEventListener("click",e=>{if(!selectMode)return;if(e.target.closest(".card-actions"))return;toggleCardSelect(t.id);});
+  card.addEventListener("click",e=>{if(e.target.closest(".card-actions"))return;if(selectMode)toggleCardSelect(t.id);else if(isTouch())openEdit(t.id);});
   card.addEventListener("dblclick",e=>{if(selectMode)return;if(e.target.closest(".card-actions"))return;openEdit(t.id);});
   card.addEventListener("dragstart",e=>{if(selectMode){e.preventDefault();return;}draggedId=t.id;draggedFromCol=t.column||colId;draggedStackId=null;setTimeout(()=>card.classList.add("dragging"),0);e.dataTransfer.effectAllowed="move";});
   card.addEventListener("dragend",()=>{card.classList.remove("dragging");resetDragState();document.querySelectorAll(".drop-indicator").forEach(i=>i.classList.remove("visible"));clearStackHover();});
@@ -1798,6 +1858,7 @@ function makeStackCard(t,colId,isTop){
     <div class="card-check">${selectedIds.has(t.id)?"✓":""}</div>
     <div class="card-top"><div class="card-title">${esc(t.title)}</div>
       <div class="card-actions">
+        <button class="touch-only" title="Déplacer la pile vers une colonne" onclick="moveTaskTouch(event,stackMemberIds('${stackId}'))">📂</button>
         ${isTop?"":`<button title="Remonter la pile en haut de la colonne" onclick="moveTaskToTop(event,${t.id})">⬆️</button>`}
         ${promoteLabelS?`<button title="→ ${promoteLabelS}" onclick="promoteStack(event,'${stackId}','${t.column||colId}')">${PROMOTE_ICON[t.column||colId]||"→"}</button>`:""}
         ${canArchive?`<button title="Archiver la pile" onclick="quickArchiveStack(event,'${stackId}')">🗄️</button>`:""}
@@ -1817,7 +1878,7 @@ function makeStackCard(t,colId,isTop){
       <button class="stack-ctrl-btn" onclick="openStackPanel('${stackId}')">📋 Voir la pile (${count})</button>
       <button class="stack-ctrl-btn" onclick="unstackDirect('${stackId}')">🗂️ Désempiler</button>
     </div>`;
-  card.addEventListener("click",e=>{if(!selectMode)return;if(e.target.closest(".card-actions,.stack-controls"))return;toggleCardSelect(t.id);});
+  card.addEventListener("click",e=>{if(e.target.closest(".card-actions,.stack-controls"))return;if(selectMode)toggleCardSelect(t.id);else if(isTouch())openEdit(t.id);});
   card.addEventListener("dblclick",e=>{if(selectMode)return;if(e.target.closest(".card-actions,.stack-controls"))return;openEdit(t.id);});
   card.addEventListener("dragstart",e=>{if(selectMode){e.preventDefault();return;}draggedStackId=stackId;draggedId=null;draggedFromCol=t.column||colId;setTimeout(()=>card.classList.add("dragging"),0);e.dataTransfer.effectAllowed="move";});
   card.addEventListener("dragend",()=>{card.classList.remove("dragging");resetDragState();clearStackHover();});
@@ -1995,7 +2056,7 @@ function openBulkModal(field){
   else if(field==="column"){const opts=COLS.map(c=>`<option value="${c.id}">${c.label}</option>`).join("");fields.innerHTML=`<div class="form-group"><label>Colonne</label><select id="bulk-col"><option value="">— Choisir —</option>${opts}</select></div>`;}
   document.getElementById("bulk-overlay").classList.add("open");
 }
-function closeBulkModal(){document.getElementById("bulk-overlay").classList.remove("open");bulkField=null;}
+function closeBulkModal(){document.getElementById("bulk-overlay").classList.remove("open");bulkField=null;if(!selectMode)selectedIds.clear();}
 async function applyBulk(){
   if(!bulkField||!selectedIds.size)return;
   const ids=[...selectedIds]; let patch={};
@@ -2423,6 +2484,85 @@ document.getElementById("import-overlay").addEventListener("click",e=>{if(e.targ
 function darken(hex){let c=hex.replace("#","");if(c.length===3)c=c.split("").map(x=>x+x).join("");if(c.length!==6)return"#aaa";const n=parseInt(c,16);return`rgb(${Math.max(0,((n>>16)&0xff)-40)},${Math.max(0,((n>>8)&0xff)-40)},${Math.max(0,(n&0xff)-40)})`;}
 function esc(s){return(s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 
+
+// ── HEADER MENU & LAYOUT ──────────────────────────────────────────────────────
+// The header keeps the everyday actions; the rest (and, on phones, everything)
+// lives in the ⋯ menu, rendered on open so it reflects the current state.
+const isPhone=()=>matchMedia("(max-width:700px)").matches;
+const isTouch=()=>matchMedia("(hover:none)").matches;
+function renderHeaderMenu(){
+  const m=document.getElementById("hdr-menu");
+  const today=new Date().toISOString().slice(0,10);
+  const snoozed=(tasks.backlog||[]).filter(t=>t.snooze_until&&t.snooze_until>today).length;
+  const item=(label,fn,opt={})=>`<button type="button" role="menuitem" class="${opt.cls||""}" data-act="${fn}">${label}${opt.kbd?`<span class="kbd-hint">${opt.kbd}</span>`:""}</button>`;
+  let html="";
+  if(isPhone()){
+    html+=item(`☑️ ${selectMode?"Quitter la sélection":"Sélectionner des cartes"}`,"toggleSelectMode",{cls:selectMode?"active":""});
+    html+=item("🏷️ Catégories","openCategoriesPanel");
+    if(snoozed||showSnoozed)html+=item(`💤 ${showSnoozed?"Masquer les tâches reportées":`Voir ${snoozed} tâche${snoozed>1?"s":""} masquée${snoozed>1?"s":""}`}`,"toggleShowSnoozed",{cls:showSnoozed?"active":""});
+    html+=item("🗄️ Archives","openArchive");
+    html+="<hr/>";
+  }
+  html+=item("📤 Exporter en JSON","exportData")+item("📥 Importer un fichier…","triggerImport")+"<hr/>";
+  html+=item("👤 Compte et assistant Claude","openAccountModal");
+  if(!isTouch())html+=item("⌨️ Raccourcis clavier","openKbdHelp",{kbd:"?"});
+  html+="<hr/>"+item("⏻ Déconnexion","logout",{cls:"danger"});
+  m.innerHTML=html;
+}
+function toggleHeaderMenu(e){
+  e?.stopPropagation();
+  const m=document.getElementById("hdr-menu"), b=document.getElementById("more-btn");
+  if(!m.hidden){closeHeaderMenu();return;}
+  renderHeaderMenu(); m.hidden=false; b.setAttribute("aria-expanded","true");
+  m.querySelector("button")?.focus();
+}
+function closeHeaderMenu(){
+  const m=document.getElementById("hdr-menu"); if(!m||m.hidden)return;
+  m.hidden=true; document.getElementById("more-btn").setAttribute("aria-expanded","false");
+}
+document.getElementById("hdr-menu").addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]"); if(!b)return;
+  closeHeaderMenu(); window[b.dataset.act]();
+});
+document.addEventListener("click",e=>{if(!e.target.closest("#hdr-menu,#more-btn"))closeHeaderMenu();});
+// The header wraps on two rows on phones: sticky offsets follow its real height.
+new ResizeObserver(()=>{
+  document.documentElement.style.setProperty("--header-h",document.querySelector("header").offsetHeight+"px");
+}).observe(document.querySelector("header"));
+
+// Phone column strip: shows every column with its count, jumps to it, follows the scroll.
+function renderColNav(){
+  const nav=document.getElementById("col-nav"); if(!nav)return;
+  nav.innerHTML=COLS.map(c=>`<button type="button" data-col="${c.id}" style="background:${COL_COLORS[c.id]}">${c.label}<span class="n">${(tasks[c.id]||[]).length}</span></button>`).join("");
+  nav.querySelectorAll("button").forEach(b=>b.onclick=()=>document.querySelector(`.col-${b.dataset.col}`)?.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"}));
+  syncColNav();
+}
+function syncColNav(){
+  const nav=document.getElementById("col-nav"), board=document.getElementById("board");
+  if(!nav||!nav.children.length)return;
+  const cols=[...board.querySelectorAll(".column")]; if(!cols.length)return;
+  const x=board.scrollLeft+board.clientWidth*0.3;
+  let active=cols[0];
+  for(const c of cols)if(c.offsetLeft<=x)active=c;
+  const id=COLS.find(c=>active.classList.contains("col-"+c.id))?.id;
+  nav.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.col===id));
+}
+const COL_COLORS={backlog:"#3f3f46",todo:"#2563eb",inprogress:"#d97706",blocked:"#dc2626",done:"#16a34a",abandoned:"#6b7280"};
+let _navRaf=null;
+document.getElementById("board").addEventListener("scroll",()=>{if(_navRaf)return;_navRaf=requestAnimationFrame(()=>{_navRaf=null;syncColNav();});},{passive:true});
+window.addEventListener("resize",()=>{if(!document.getElementById("hdr-menu").hidden)renderHeaderMenu();});
+
+// Touch screens have no drag and drop: the 📂 action opens the column chooser.
+function stackMemberIds(stackId){return Object.values(tasks).flat().filter(x=>x.stack_id===stackId).map(x=>x.id);}
+function moveTaskTouch(e,ids){
+  e.stopPropagation();
+  selectedIds.clear(); ids.forEach(id=>selectedIds.add(id));
+  openBulkModal("column");
+  const sub=document.getElementById("bulk-subtitle");
+  const t=Object.values(tasks).flat().find(x=>x.id===ids[0]);
+  if(sub&&t)sub.textContent=ids.length>1?`La pile « ${t.title} » (${ids.length} tâches)`:`« ${t.title} »`;
+}
+
 // ── Keyboard shortcuts ────────────────────────────────────────────────────────
 function openKbdHelp(){document.getElementById("kbd-overlay").classList.add("open");}
 function closeKbdHelp(){document.getElementById("kbd-overlay").classList.remove("open");}
@@ -2458,7 +2598,7 @@ document.addEventListener("keydown",e=>{
   const inField=tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT";
 
   // Esc: always close the top-most open modal/panel
-  if(e.key==="Escape"){_closeTopModal();return;}
+  if(e.key==="Escape"){if(!document.getElementById("hdr-menu").hidden){closeHeaderMenu();return;}_closeTopModal();return;}
 
   // All other shortcuts disabled when typing in a field
   if(inField)return;

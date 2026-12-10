@@ -86,6 +86,9 @@ There is no optimistic UI; the board always reflects server state.
 ```
 
 Double-clicking a card (outside the action buttons) opens the edit modal. In select mode, double-click is ignored.
+On touch screens (`(hover: none)`) a single tap opens it instead, the action buttons are always
+visible and finger-sized, and a 📂 action (`.touch-only`) opens the column chooser, since HTML5
+drag and drop does not exist there.
 
 ### Stack card (`makeStackCard`)
 Same as above, plus:
@@ -94,6 +97,21 @@ Same as above, plus:
 - `.stack-controls` row at bottom: "📋 Voir la pile (N)" + "🗂️ Désempiler"
 
 ---
+
+## Header and phone layout
+
+The header keeps the everyday actions (`.hdr-primary`: selection, categories, snoozed tasks,
+archives — icon-only below 1180 px) and a **⋯ menu** (`#more-btn` / `#hdr-menu`, rendered on open
+by `renderHeaderMenu()`) with export, import, account, keyboard shortcuts and logout. Below 700 px
+the primary actions move into that menu too, and the two switches take a second header row.
+
+Sticky offsets (`.filter-bar`, `.col-nav`, `.board` min-height) use the `--header-h` CSS
+variable, set by a `ResizeObserver` on the header, so a wrapped header never hides content.
+
+Below 700 px the board becomes a horizontal, scroll-snapped list of full-width columns, with a
+sticky column strip (`#col-nav`, `renderColNav()` / `syncColNav()`) showing each column's count
+and jumping to it. Sheets (`.modal`) take the whole screen; the block modal docks at the bottom.
+`prefers-reduced-motion` turns transitions and animations off.
 
 ## Drag & drop detail
 
@@ -147,7 +165,7 @@ Activated by the **☑️ Sélection** header button. In select mode:
 | Stack browse | `#stack-panel` | `openStackPanel(stackId)` |
 | Archive browse | `#archive-panel` | `openArchive()` |
 | Categories | `#categories-panel` | `openCategoriesPanel()` |
-| Account / credentials | `#account-overlay` | `openAccountModal()` (👤 Compte header button) |
+| Account / credentials | `#account-overlay` | `openAccountModal()` (from the ⋯ header menu) |
 
 **Account modal** (`openAccountModal` / `closeAccountModal` / `saveCredentials`): lets the user
 change their username and/or password. Requires the current password to be confirmed. Validates

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Response, Cookie, Request
+from fastapi import FastAPI, HTTPException, Depends, Response, Cookie, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -646,18 +646,21 @@ def get_tasks(session: str = Depends(require_auth)):
         "SELECT * FROM tasks WHERE archived=0 AND workspace=? ORDER BY column, position, id",
         (ws,),
     ).fetchall()
-    # Inline latest block reason to avoid N+1 on the frontend
+    # Latest block reason of every blocked task, in a single query (window function)
     block_reasons: dict[int, str] = {}
     blocked_ids = [r["id"] for r in rows if r["column"] == "blocked"]
-    for tid in blocked_ids:
-        last = conn.execute(
-            """SELECT content FROM comments WHERE task_id=?
-               AND content LIKE '🚧 [BLOQUÉ%'
-               ORDER BY created_at DESC, id DESC LIMIT 1""", (tid,)
-        ).fetchone()
-        if last:
+    if blocked_ids:
+        ph = ",".join("?" * len(blocked_ids))
+        for last in conn.execute(
+            f"""SELECT task_id, content FROM (
+                    SELECT task_id, content,
+                           ROW_NUMBER() OVER (PARTITION BY task_id ORDER BY created_at DESC, id DESC) AS rn
+                    FROM comments
+                    WHERE task_id IN ({ph}) AND content LIKE '🚧 [BLOQUÉ%'
+                ) WHERE rn = 1""", blocked_ids,
+        ).fetchall():
             m = re.search(r"Cause : (.+)$", last["content"])
-            block_reasons[tid] = m.group(1) if m else last["content"]
+            block_reasons[last["task_id"]] = m.group(1) if m else last["content"]
     # Batch checklist progress counts
     all_ids = [r["id"] for r in rows]
     checklist_counts: dict[int, dict] = {}
@@ -703,14 +706,23 @@ def get_tasks(session: str = Depends(require_auth)):
     return result
 
 @app.get("/api/tasks/archived")
-def get_archived(session: str = Depends(require_auth)):
+def get_archived(response: Response,
+                 limit: int = Query(50, ge=1, le=500),
+                 offset: int = Query(0, ge=0),
+                 session: str = Depends(require_auth)):
+    """Most recent first. `X-Total-Count` carries the total, so a client can page."""
     conn = get_db()
     ws = get_active_workspace(conn)
+    total = conn.execute(
+        "SELECT COUNT(*) FROM tasks WHERE archived=1 AND workspace=?", (ws,)
+    ).fetchone()[0]
     rows = conn.execute(
-        "SELECT * FROM tasks WHERE archived=1 AND workspace=? ORDER BY archived_at DESC",
-        (ws,),
+        "SELECT * FROM tasks WHERE archived=1 AND workspace=? "
+        "ORDER BY archived_at DESC, id DESC LIMIT ? OFFSET ?",
+        (ws, limit, offset),
     ).fetchall()
     conn.close()
+    response.headers["X-Total-Count"] = str(total)
     return [row_to_dict(r) for r in rows]
 
 @app.post("/api/tasks", status_code=201)

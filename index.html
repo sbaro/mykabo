@@ -186,6 +186,7 @@
   .side-drawer h2{font-size:1.1rem;margin-bottom:4px;}
   .side-drawer p{font-size:.82rem;color:var(--muted);margin-bottom:20px;}
   .drawer-close{position:absolute;top:16px;right:20px;background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted);}
+  .archive-more{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:.78rem;color:var(--muted);}
   .archive-empty{font-size:.85rem;color:var(--muted);text-align:center;margin-top:40px;}
   .archive-group-label{font-size:.72rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;}
   .archived-card{background:#f9f9f9;border-radius:8px;padding:12px 14px;border-left:4px solid var(--border-2);margin-bottom:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
@@ -2191,26 +2192,41 @@ async function archiveAll(col){
 // ── ARCHIVE PANEL ─────────────────────────────────────────────────────────────
 async function openArchive(){document.getElementById("archive-panel").classList.add("open");await refreshArchive();}
 function closeArchive(){document.getElementById("archive-panel").classList.remove("open");}
-async function refreshArchive(){
+const ARCHIVE_PAGE=50;
+let archiveLoaded=[], archiveTotal=0;
+// First page on open; "Charger la suite" appends the next one.
+async function refreshArchive(reset=true){
   const list=document.getElementById("archive-list");
   try{
-    const items=await api.get("/api/tasks/archived");
-    if(!items||!items.length){list.innerHTML=`<div class="archive-empty">Aucune tâche archivée.</div>`;return;}
-    const groups={};
-    items.forEach(t=>{(groups[t.column]=groups[t.column]||[]).push(t);});
-    const colLabels={backlog:"Backlog",todo:"To Do",inprogress:"In Progress",blocked:"Blocked",done:"Done",abandoned:"Discarded"};
-    list.innerHTML="";
-    Object.entries(groups).forEach(([col,ts])=>{
-      const lbl=document.createElement("div");lbl.className="archive-group-label";lbl.textContent=`— ${colLabels[col]||col} (${ts.length})`;list.appendChild(lbl);
-      ts.forEach(t=>{
-        const d=document.createElement("div");d.className="archived-card";d.style.borderLeftColor=t.color||"#d4d4d8";
-        const ad=t.archived_at?new Date(t.archived_at).toLocaleDateString("fr-FR"):"—";
-        d.innerHTML=`<div class="archived-card-info"><strong>${esc(t.title)}</strong><span>Archivé le ${ad}${t.category?" · "+esc(t.category):""}</span></div>
-          <div class="archived-card-actions"><button class="btn-restore" onclick="restoreTask(${t.id})">↩️ Restaurer</button><button class="btn-del" onclick="deleteArchivedTask(${t.id})">🗑️</button></div>`;
-        list.appendChild(d);
-      });
-    });
+    if(reset){archiveLoaded=[];archiveTotal=0;}
+    const r=await fetch(`/api/tasks/archived?limit=${ARCHIVE_PAGE}&offset=${archiveLoaded.length}`);
+    if(r.status===401){showLogin();return;}
+    if(!r.ok)throw new Error("Erreur serveur");
+    archiveTotal=parseInt(r.headers.get("X-Total-Count")||"0",10);
+    archiveLoaded=archiveLoaded.concat(await r.json());
+    renderArchive();
   }catch(err){if(err.message!=="unauth")toast("Impossible de charger les archives.",true);}
+}
+function renderArchive(){
+  const list=document.getElementById("archive-list");
+  if(!archiveLoaded.length){list.innerHTML=`<div class="archive-empty">Aucune tâche archivée.</div>`;return;}
+  const groups={};
+  archiveLoaded.forEach(t=>{(groups[t.column]=groups[t.column]||[]).push(t);});
+  const colLabels={backlog:"Backlog",todo:"To Do",inprogress:"In Progress",blocked:"Blocked",done:"Done",abandoned:"Discarded"};
+  list.innerHTML="";
+  Object.entries(groups).forEach(([col,ts])=>{
+    const lbl=document.createElement("div");lbl.className="archive-group-label";lbl.textContent=`— ${colLabels[col]||col} (${ts.length})`;list.appendChild(lbl);
+    ts.forEach(t=>{
+      const d=document.createElement("div");d.className="archived-card";d.style.borderLeftColor=t.color||"#d4d4d8";
+      const ad=t.archived_at?new Date(t.archived_at).toLocaleDateString("fr-FR"):"—";
+      d.innerHTML=`<div class="archived-card-info"><strong>${esc(t.title)}</strong><span>Archivé le ${ad}${t.category?" · "+esc(t.category):""}</span></div>
+        <div class="archived-card-actions"><button class="btn-restore" onclick="restoreTask(${t.id})">↩️ Restaurer</button><button class="btn-del" title="Supprimer définitivement" onclick="deleteArchivedTask(${t.id})">🗑️</button></div>`;
+      list.appendChild(d);
+    });
+  });
+  const foot=document.createElement("div"); foot.className="archive-more";
+  foot.innerHTML=`<span>${archiveLoaded.length} sur ${archiveTotal}</span>`+(archiveLoaded.length<archiveTotal?`<button class="btn btn-ghost" type="button" onclick="refreshArchive(false)">Charger la suite</button>`:"");
+  list.appendChild(foot);
 }
 async function restoreTask(id){try{await api.post(`/api/tasks/${id}/unarchive`,{});await Promise.all([refreshArchive(),loadBoard()]);}catch(err){if(err.message!=="unauth")toast("Erreur lors de la restauration.",true);}}
 async function deleteArchivedTask(id){if(!await confirmDialog({title:"Supprimer définitivement ?",message:"La tâche, ses commentaires et sa checklist seront perdus. Cette action est irréversible.",ok:"Supprimer",danger:true}))return;try{await api.del(`/api/tasks/${id}`);await refreshArchive();}catch(err){if(err.message!=="unauth")toast("Erreur lors de la suppression.",true);}}

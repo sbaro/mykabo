@@ -7,6 +7,14 @@ services:
       - "8000:8000"        # Changez le port gauche si besoin, ex: "80:8000"
     volumes:
       - ./kanban_data:/data  # Persistance de la base SQLite
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/version', timeout=2).status==200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      start-period: 10s
+      retries: 3
     # environment:
+    #   # Mark the session cookie Secure (default: only if MYKABO_PUBLIC_URL is https):
+    #   - COOKIE_SECURE=1
     #   # Public HTTPS address, if the Claude custom connector (OAuth) sees the wrong one:
     #   - MYKABO_PUBLIC_URL=https://kanban.example.com

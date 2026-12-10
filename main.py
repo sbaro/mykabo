@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException, Depends, Response, Cookie, Request
 from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import Annotated
 from typing import Optional, Any
 from contextvars import ContextVar
 import hashlib
@@ -53,6 +54,9 @@ USERNAME    = os.environ.get("KANBAN_USER", "admin")
 _RAW_PASS   = os.environ.get("KANBAN_PASS", "changeme")
 PASS_HASH   = hash_pass(_RAW_PASS)
 SESSION_TTL   = int(os.environ.get("SESSION_TTL_HOURS", "24"))
+# Secure cookie: forced by COOKIE_SECURE=1/0, otherwise on when the public address is https.
+_cs = os.environ.get("COOKIE_SECURE", "").strip().lower()
+COOKIE_SECURE = (_cs in ("1", "true", "yes")) if _cs else os.environ.get("MYKABO_PUBLIC_URL", "").lower().startswith("https://")
 REMEMBER_TTL  = int(os.environ.get("REMEMBER_TTL_HOURS", str(30 * 24)))
 
 # Brute-force protection: track failed attempts per IP
@@ -388,23 +392,28 @@ class LoginRequest(BaseModel):
     password: str
     remember: bool = False
 
+# Length limits enforced by the API (the UI mirrors them); a longer value is a 422.
+Title       = Annotated[str, Field(min_length=1, max_length=200)]
+Description = Annotated[str, Field(max_length=5000)]
+Category    = Annotated[str, Field(max_length=50)]
+
 class TaskCreate(BaseModel):
-    title:        str
-    description:  Optional[str] = ""
+    title:        Title
+    description:  Optional[Description] = ""
     column:       Optional[str] = "backlog"
     color:        Optional[str] = "#fef08a"
-    category:     Optional[str] = ""
+    category:     Optional[Category] = ""
     priority:     Optional[str] = "normal"
     due_date:     Optional[str] = None
     recurrence:   Optional[str] = None
     snooze_until: Optional[str] = None
 
 class TaskUpdate(BaseModel):
-    title:        Optional[str] = None
-    description:  Optional[str] = None
+    title:        Optional[Title] = None
+    description:  Optional[Description] = None
     column:       Optional[str] = None
     color:        Optional[str] = None
-    category:     Optional[str] = None
+    category:     Optional[Category] = None
     priority:     Optional[str] = None
     due_date:     Optional[str] = None
     position:     Optional[int] = None
@@ -414,10 +423,10 @@ class TaskUpdate(BaseModel):
     snooze_until: Optional[str] = None
 
 class CommentCreate(BaseModel):
-    content: str
+    content: Annotated[str, Field(min_length=1, max_length=2000)]
 
 class ChecklistItemCreate(BaseModel):
-    text: str
+    text: Annotated[str, Field(min_length=1, max_length=200)]
 
 class ChecklistItemUpdate(BaseModel):
     text:     Optional[str] = None
@@ -446,7 +455,7 @@ class ChangeCredentials(BaseModel):
     new_password: Optional[str] = None
 
 class CategoryCreate(BaseModel):
-    name: str
+    name: str   # length checked in the handler (400 with a message), kept for the UI
 
 class CategoryUpdate(BaseModel):
     name:     Optional[str] = None
@@ -527,7 +536,7 @@ def login(req: LoginRequest, request: Request, response: Response):
         raise HTTPException(401, "Identifiants incorrects")
     _clear_failures(ip)
     tok, ttl = create_session(req.remember)
-    response.set_cookie("session", tok, httponly=True, samesite="lax",
+    response.set_cookie("session", tok, httponly=True, samesite="lax", secure=COOKIE_SECURE,
                         max_age=ttl * 3600)
     return {"ok": True}
 
@@ -1250,10 +1259,15 @@ def create_stack(body: StackCreate, session: str = Depends(require_auth)):
         "SELECT column FROM tasks WHERE id=?", (body.task_ids[0],)
     ).fetchone()["column"]
     sid = secrets.token_urlsafe(8)
-    for i, tid in enumerate(body.task_ids):
-        conn.execute("UPDATE tasks SET stack_id=?, stack_pos=?, column=? WHERE id=?",
-                     (sid, i, target_col, tid))
-    conn.commit()
+    try:
+        for i, tid in enumerate(body.task_ids):
+            conn.execute("UPDATE tasks SET stack_id=?, stack_pos=?, column=? WHERE id=?",
+                         (sid, i, target_col, tid))
+        conn.commit()
+    except sqlite3.IntegrityError:
+        # Two writers reordered the same stack at once: let the client reload and retry.
+        conn.rollback(); conn.close()
+        raise HTTPException(409, "La pile a changé entre-temps : rechargez et réessayez.")
     rows = conn.execute(
         "SELECT * FROM tasks WHERE stack_id=? ORDER BY stack_pos", (sid,)
     ).fetchall()
@@ -1306,8 +1320,16 @@ def remove_from_stack(stack_id: str, task_id: int,
                 "UPDATE tasks SET stack_id=NULL, stack_pos=0 WHERE id=?", (r["id"],)
             )
     else:
-        for i, r in enumerate(remaining):
-            conn.execute("UPDATE tasks SET stack_pos=? WHERE id=?", (i, r["id"]))
+        try:
+            # Two passes: the unique index on (stack_id, stack_pos) would otherwise trip
+            # on an intermediate duplicate while renumbering.
+            for i, r in enumerate(remaining):
+                conn.execute("UPDATE tasks SET stack_pos=? WHERE id=?", (-1 - i, r["id"]))
+            for i, r in enumerate(remaining):
+                conn.execute("UPDATE tasks SET stack_pos=? WHERE id=?", (i, r["id"]))
+        except sqlite3.IntegrityError:
+            conn.rollback(); conn.close()
+            raise HTTPException(409, "La pile a changé entre-temps : rechargez et réessayez.")
     conn.commit()
     conn.close()
     return {"ok": True}

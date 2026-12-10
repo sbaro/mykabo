@@ -18,6 +18,9 @@ A self-hosted, single-user Kanban board for personal task management. Lightweigh
 - **Archive**: completed or discarded tasks can be archived and restored
 - **WIP limits**: set work-in-progress limits per column
 - **Categories**: custom labels with user-defined ordering
+- **Dark theme**: follows the system, or pick it in the ⋯ menu
+- **Keyboard and screen-reader friendly**: focusable cards, dialogs that trap and return focus, labelled icon buttons, `N` / `/` / `F` / `S` / `V` / `?` shortcuts
+- **Undo instead of nagging**: archiving or promoting a card shows a toast with *Annuler*; only destructive actions ask for confirmation
 - **Persistent sessions**: survive container restarts; optional "remember me" (30 days)
 - **Brute-force protection**: IP-based rate limiting on login (10 attempts / 5 min)
 - **Claude assistant (MCP)**: Claude can read and update the board in natural language ("add a task to chase the quote", "what is overdue?") — see [Connect Claude](#connect-claude-mcp)

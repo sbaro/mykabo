@@ -73,7 +73,7 @@ mykabot/
 
 - **Single-file backend**: all routes in `main.py`. Do not split into routers unless the file exceeds ~600 lines. Exception: the Claude/MCP connector lives in `assistant.py`, `mcp_server.py`, `mcp_http.py` and `oauth.py`; it only calls the REST API (never the DB directly), so API rules apply to the assistant too.
 - **Single-file frontend**: all HTML/CSS/JS in `index.html`. No bundler.
-- **No localStorage/sessionStorage**: all state is in JS variables or fetched from the API.
+- **No localStorage/sessionStorage for data**: all state is in JS variables or fetched from the API. The only exceptions are per-device display preferences — the theme (`mykabo.theme`), and the view and table column (`mykabo.view`, `mykabo.tableCol`).
 - **Auth**: an access token (`Authorization: Bearer mkb_…`, created in *Compte*) is accepted wherever the session is; read-only tokens get 403 on writes. Credentials and tokens can only be managed with the password session (`require_session`). Cookie-based session (`httponly`, `samesite=lax`). Sessions stockées dans la table SQLite `sessions` (persistent across restarts). TTL 24 h par défaut, 30 jours si "Se souvenir de moi". IP-based brute-force protection (10 attempts / 5 min window).
 - **SQL safety**: all dynamic field names validated against explicit frozenset allowlists (`_TASK_WRITABLE`, `_STACK_MOVE_WRITABLE`). Parameterised queries everywhere.
 - **Error handling**: every API call in the frontend goes through `apiFetch()` which surfaces errors via a toast notification. No silent `catch {}`.

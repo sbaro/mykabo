@@ -41,14 +41,17 @@ Convenience wrappers: `api.get`, `api.post`, `api.patch`, `api.del`.
 
 ## Toast notifications
 
-```js
-toast(message, isError = false)
-```
+`toast(msg, isError=false, {action:{label, fn}, duration})` appends a toast to `#toasts`
+(`aria-live="polite"`, up to three stacked). An `action` adds a button and keeps the toast six
+seconds: it carries the **undo** of reversible actions — archiving (`archiveWithUndo`, which also
+removes the next occurrence a recurring task spawned) and promoting a card (except out of
+Blocked, which would need a cause again). Errors use `role="alert"`.
 
-A fixed `#toast` div at the bottom of the screen. Auto-dismisses after 3 seconds.
-Error toasts have a red background. Used everywhere instead of `alert()` or silent failures.
-
----
+`confirmDialog({title, message, ok, danger})` returns a Promise and replaces `window.confirm`:
+same look as the other dialogs, the task's name in the title, Enter confirms, Escape cancels,
+and the focus starts on *Annuler* when the action is destructive. Archiving one card asks no
+confirmation at all (undo instead); deleting, replacing a workspace on import, revoking a token
+and removing a category still do.
 
 ## Board rendering pipeline
 
@@ -151,20 +154,14 @@ if third < relY < 2*third AND not self AND not selectMode
 
 ## Multi-select mode
 
-Activated by the **☑️ Sélection** header button. In select mode:
-- `.card-check` checkboxes are shown on all cards
-- Clicking a card toggles its ID in `selectedIds`
-- Drag & drop is disabled (`e.preventDefault()` in `dragstart`)
-- The floating `.multi-toolbar` appears when `selectedIds.size > 0`
-
-**Toolbar actions:**
-- **📚 Empiler** — visible only when ≥ 2 tasks selected; calls `POST /api/stacks`
-- **🎨 Couleur / 🏷️ Catégorie / ⚡ Priorité / 📅 Échéance / 📂 Colonne** — open `#bulk-overlay` modal
-- **✕** — cancel selection
-
-**Bulk apply (`applyBulk`)** patches all selected task IDs in parallel. For column moves, block/unblock system comments are posted per task.
-
----
+Activated by the **☑️ Sélection** header button (or `S`). In select mode:
+- each card shows a checkbox; a click (or Space / Enter on a focused card) toggles it, and
+  **Shift-click** selects the range since the last clicked card in the same column
+  (`toggleCardSelect(id, shift)`, `lastSelectedId`);
+- every column header gets a **Toutes / Aucune** button (`selectColumn`) for the cards it shows;
+- the floating toolbar (`#multi-toolbar`) offers the bulk actions; the board gets bottom padding
+  so it never hides the last cards;
+- the board re-renders on enter/leave so headers and checkboxes follow.
 
 ## Modal conventions
 
@@ -213,6 +210,27 @@ category, and preserves stale legacy values as a `(obsolète)` fallback option.
 **Recurrence field** (`#f-recurrence`): a `<select>` with options `daily`, `weekly`, `monthly`, `yearly`, or empty (none). Included in the `saveTask` payload as `recurrence` (null when empty). When a recurring task is archived, the frontend checks `response.next_task` and shows a toast `♻️ Nouvelle occurrence créée dans le backlog.` This check applies in `archiveCurrentTask`, `quickArchive`, `quickArchiveStack`, and `archiveAll`.
 
 ---
+
+## Accessibility
+
+- Cards are focusable (`tabindex=0`, `aria-label`): Enter opens the sheet, Space toggles the
+  selection; a re-render keeps the focus on the same card. Their small icon buttons are
+  `tabindex=-1` (mouse and touch only); keyboard users act from the sheet.
+- Every icon-only button gets its `title` as `aria-label` (a `MutationObserver` labels new ones).
+- Dialogs and drawers (`DIALOG_IDS`) get `role="dialog"`, `aria-modal` and `aria-labelledby`;
+  opening moves the focus inside, closing gives it back to the opener (a card is found again by
+  its id), and Tab cycles inside the top-most open one (`topDialog()` by z-index).
+- `:focus-visible` outlines use the accent colour; `prefers-reduced-motion` is honoured.
+
+## Theme
+
+Colours come from variables on `:root` (`--bg`, `--surface`, `--surface-2`, `--hover`,
+`--border`, `--border-2`, `--text`, `--text-2`, `--muted`, `--muted-2`, `--col-bg`,
+`--col-header`). The dark palette is set on `html[data-theme=dark]` and, under
+`prefers-color-scheme: dark`, on `html:not([data-theme=light])`; `color-scheme` makes native
+controls follow. Cards keep their paper look: `.card` re-declares `--text` / `--muted` so their
+text stays dark on the coloured post-it. The ⋯ menu's *Thème* entry cycles automatic / clair /
+sombre (`cycleTheme`), stored in `localStorage` (`mykabo.theme`) since it is a device preference.
 
 ## Color palette
 

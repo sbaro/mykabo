@@ -82,6 +82,20 @@ mykabot/
 
 ---
 
+## Tests
+
+```bash
+pip install -r requirements-test.txt && playwright install chromium
+pytest tests/test_backend.py tests/test_mcp.py   # API (TestClient, isolated temp DB)
+pytest tests/ui                                   # browser: seeded server per module, desktop + phone
+cd tests && npm test                              # Jest unit tests of frontend helpers
+```
+
+`tests/ui` drives the real page with Playwright (`tests/ui/conftest.py` starts uvicorn on a
+free port over a database seeded by `tests/ui/seed.py`). Any UI change should keep these
+green; add a test there for a new screen or interaction. The suite skips itself when
+Playwright or Chromium is unavailable, so the API tests still run anywhere.
+
 ## What to do next (suggested)
 
 See `doc/known_issues.md` for the full deferred list. Top priorities:

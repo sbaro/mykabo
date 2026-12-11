@@ -177,7 +177,7 @@ class Assistant:
     def _find(self, ref, espace=None, pool: list[dict] | None = None, archived=False) -> dict:
         """Tâche désignée par son numéro (« 12 », « #12 ») ou son titre (exact, sinon partiel unique)."""
         tasks = pool if pool is not None else (
-            self._call("GET", "/api/tasks/archived", espace) if archived else self._flat(self._board(espace)))
+            self._call("GET", "/api/tasks/archived?limit=500", espace) if archived else self._flat(self._board(espace)))
         s = str(ref).strip()
         m = re.fullmatch(r"#?\s*(\d+)", s)
         if m:
@@ -335,7 +335,7 @@ class Assistant:
             f"- {c['name']} ({counts.get(c['name'], 0)} tâche(s))" for c in cats)
 
     def lister_archives(self, espace=None, limite=30) -> str:
-        items = self._call("GET", "/api/tasks/archived", espace) or []
+        items = self._call("GET", "/api/tasks/archived?limit=500", espace) or []
         if not items:
             return "Aucune tâche archivée."
         lines = [f"- #{t['id']} {t['title']} — {COLUMN_LABELS.get(t['column'], t['column'])}, archivée le "

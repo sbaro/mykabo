@@ -78,14 +78,13 @@ Returns all non-archived tasks grouped by column.
 Tasks are ordered by `position` within each column.
 Blocked tasks have an extra `block_reason` field (latest `🚧` comment, or `null`).
 
-Each task may carry `deps`: `{ "total", "open", "waiting": [titles of the unfinished
+Each blocked task carries its latest `block_reason` (one query for the whole board). Each task may carry `deps`: `{ "total", "open", "waiting": [titles of the unfinished
 prerequisites] }` (only when it has prerequisites), `checklist_count` and `block_reason`.
 
 ### `GET /api/tasks/archived`
-Returns all archived tasks ordered by `archived_at DESC`.
-
-> ⚠️ This route must be declared **before** `GET /api/tasks/{task_id}` in the file
-> to avoid FastAPI routing `"archived"` as a path parameter.
+Archived tasks of the active workspace, most recent first. Paginated: `?limit=50&offset=0`
+(`limit` 1–500, default 50); the response header **`X-Total-Count`** carries the total so a
+client can page. The body stays a plain array.
 
 ### `POST /api/tasks` → 201
 ```json

@@ -403,3 +403,36 @@ class TestStackPosition:
         assert user.delete(f"/api/stacks/{sid}/tasks/{ids[0]}").status_code == 200
         rest = sorted((t["stack_pos"], t["id"]) for t in user.get("/api/tasks").json()["backlog"] if t.get("stack_id") == sid)
         assert rest == [(0, ids[1]), (1, ids[2]), (2, ids[3])]
+
+
+class TestArchivePagination:
+    def test_pages_and_total(self, user):
+        ids = [user.post("/api/tasks", json={"title": f"T{i:02d}", "column": "done"}).json()["id"] for i in range(7)]
+        for i in ids:
+            user.post(f"/api/tasks/{i}/archive")
+        r = user.get("/api/tasks/archived?limit=3")
+        assert r.status_code == 200 and r.headers["x-total-count"] == "7" and len(r.json()) == 3
+        page2 = user.get("/api/tasks/archived?limit=3&offset=3").json()
+        page3 = user.get("/api/tasks/archived?limit=3&offset=6").json()
+        seen = [t["id"] for t in r.json() + page2 + page3]
+        assert len(seen) == 7 and set(seen) == set(ids)            # every task once, no overlap
+        assert user.get("/api/tasks/archived?limit=0").status_code == 422
+        assert len(user.get("/api/tasks/archived").json()) == 7      # default page is 50
+
+    def test_most_recent_first(self, user):
+        a = user.post("/api/tasks", json={"title": "ancienne", "column": "done"}).json()["id"]
+        b = user.post("/api/tasks", json={"title": "récente", "column": "done"}).json()["id"]
+        user.post(f"/api/tasks/{a}/archive"); user.post(f"/api/tasks/{b}/archive")
+        assert [t["title"] for t in user.get("/api/tasks/archived?limit=1").json()] == ["récente"]
+
+
+class TestBlockReasons:
+    def test_latest_reason_per_task_in_one_board_load(self, user):
+        ids = [user.post("/api/tasks", json={"title": n, "column": "blocked"}).json()["id"] for n in "AB"]
+        user.post(f"/api/tasks/{ids[0]}/comments", json={"content": "🚧 [BLOQUÉ le 01/01/2026 10:00:00] — Cause : première"})
+        user.post(f"/api/tasks/{ids[0]}/comments", json={"content": "note libre"})
+        user.post(f"/api/tasks/{ids[0]}/comments", json={"content": "🚧 [BLOQUÉ le 02/01/2026 10:00:00] — Cause : seconde"})
+        user.post(f"/api/tasks/{ids[1]}/comments", json={"content": "🚧 [BLOQUÉ le 03/01/2026 10:00:00] — Pile déplacée vers Blocked"})
+        blocked = {t["id"]: t.get("block_reason") for t in user.get("/api/tasks").json()["blocked"]}
+        assert blocked[ids[0]] == "seconde"
+        assert blocked[ids[1]].startswith("🚧 [BLOQUÉ")   # no "Cause :" → the whole comment

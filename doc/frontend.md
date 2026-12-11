@@ -253,3 +253,12 @@ Comments whose `content` starts with `🚧` or `✅` are **system comments**:
 
 Block comment format: `🚧 [BLOQUÉ le {locale datetime}] — Cause : {reason}`
 Unblock comment format: `✅ [DÉBLOQUÉ le {locale datetime}] — Déplacé vers "{column label}"`
+
+## Browser tests
+
+`tests/ui/` (pytest + Playwright): `test_layout.py` (header menu, fluid columns, card cues,
+quick filters, empty state, phone layout and touch actions), `test_sheet.py` (tabs, autosave,
+block flow from the sheet, prerequisites, creation) and `test_feedback.py` (confirmations,
+undo toasts, selection, keyboard and ARIA, theme, archive paging). Each module gets a freshly
+seeded server; the `pages` fixture opens a logged-in desktop page and can open phone or
+laptop pages on the same server, and fails the module if the page logged a JS error.

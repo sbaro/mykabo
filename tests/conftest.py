@@ -17,3 +17,7 @@ os.close(_fd)
 os.environ["DB_PATH"] = _TMP_DB
 os.environ.setdefault("KANBAN_USER", "admin")
 os.environ.setdefault("KANBAN_PASS", "changeme")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "ui: browser tests (tests/ui, need playwright and Chromium)")

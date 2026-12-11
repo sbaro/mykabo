@@ -1,98 +1,94 @@
 # Known Issues & Deferred Work
 
-Issues are grouped by severity. Items marked ✅ were fixed during the initial
-development session. Remaining items are open.
+Items marked ✅ are fixed; the rest are open. The "Fixed" sections keep the history.
 
 ---
 
 ## 🔴 High priority
 
-### ~~1. Sessions lost on restart~~ ✅ Fixed
-Sessions are now stored in the `sessions` SQLite table and survive container restarts.
-A "Se souvenir de moi" checkbox on the login form extends the TTL to 30 days.
+*(none open)*
 
-### 2. `secure=True` missing from session cookie
-The cookie is set without `secure=True`, which means it can be transmitted over
-plain HTTP. This is intentional for local dev but **must** be enabled in production.
+### ~~1. Sessions lost on restart~~ ✅
+Sessions live in the `sessions` table; "Se souvenir de moi" extends the TTL to 30 days.
 
-**Fix**: set `secure=True` in `response.set_cookie(...)` once the app is behind
-an HTTPS reverse proxy (nginx, Caddy, Traefik, etc.).
+### ~~2. `secure=True` missing from session cookie~~ ✅
+`COOKIE_SECURE=1` forces the flag; by default it is on whenever `MYKABO_PUBLIC_URL` starts
+with `https://`. Behind an HTTPS reverse proxy, set one of the two.
 
-### ~~3. `passlib` may not be installed~~ ✅ Fixed
-`passlib[bcrypt]==1.7.4` and `bcrypt==4.1.3` added to `requirements.txt`.
+### ~~3. `passlib` may not be installed~~ ✅
 
 ---
 
 ## 🟠 Medium priority
 
-### 4. No `GET /api/health` endpoint
-The Docker healthcheck in `docker-compose.yml` currently hits `/api/me`, which
-requires auth and returns 401 for unauthenticated requests. Docker treats any
-non-5xx as healthy, so it works — but a dedicated `/api/health` returning 200
-unconditionally would be cleaner.
+### ~~4. No health endpoint~~ ✅
+`GET /api/version` is public and answers 200; `Dockerfile` and `compose.yml` use it as the
+health check.
 
-### 5. No unique constraint enforced on `(stack_id, stack_pos)` at the application level
-The SQLite partial unique index (`uq_stack_pos`) enforces uniqueness at the DB
-level, but the application code does not catch `IntegrityError` from SQLite when
-concurrent writes race. Add a try/except around stack creation/reorder.
+### ~~5. `IntegrityError` on `(stack_id, stack_pos)` not caught~~ ✅
+Stack creation and renumbering roll back and answer **409** instead of a 500; renumbering
+goes through a negative pass so the unique index never trips on an intermediate duplicate.
 
-### 6. `archiveAll` archives stacked tasks without re-checking stack integrity
-If a column contains a partial stack (some members in other columns), archiving
-"all" in that column will archive the representative but leave stacked members
-in other columns pointing to a dissolved stack. The backend `archive_task`
-endpoint handles this correctly per-task, but a column-level atomic check would
-be safer.
+### 6. `archiveAll` and partial stacks — not applicable
+A stack cannot straddle columns: `create_stack` aligns its members on one column,
+`move_stack` moves them together, and moving tasks to the other workspace takes them out of
+their stack. Kept here as a note.
 
-### 7. No pagination on `/api/tasks/archived`
-As the archive grows, this endpoint returns all records in one query. Add
-`limit`/`offset` query parameters.
+### ~~7. No pagination on `/api/tasks/archived`~~ ✅
+`limit` / `offset` with a `X-Total-Count` header; the Archives drawer loads 50 at a time.
 
-### 8. Block reason resolution is O(N blocked tasks) on every board load
-`GET /api/tasks` runs one SQL query per blocked task to find the latest `🚧`
-comment. For a small board this is fine, but with many blocked tasks it adds up.
-
-**Fix options**:
-- Denormalise: add a `block_reason` column to `tasks`, updated when a block comment is posted.
-- Or: use a single SQL query with `GROUP BY` / window function.
+### ~~8. Block reasons resolved with one query per blocked task~~ ✅
+One query for the whole board (latest 🚧 comment per task via a window function).
 
 ---
 
 ## 🟡 Low priority / Quality of life
 
-### 9. Transitive dependencies not pinned
-Only 3 packages are explicitly listed in `requirements.txt`. Run
-`pip freeze > requirements.txt` after a clean install to pin everything.
+### ~~9. Transitive dependencies not pinned~~ ✅
+`requirements.txt` pins every package from a clean Python 3.12 install.
 
-### 10. No input length validation on task fields
-`title`, `description`, `category`, and `comment.content` have no max-length
-enforcement at the API level. A very long title will render awkwardly in the UI.
+### ~~10. No input length validation~~ ✅
+Title 1–200, description 5000, comment 1–2000, checklist item 1–200 (API **422**); category
+name 50 (API 400, as before). The UI mirrors them with `maxlength`.
 
-**Fix**: add Pydantic `Field(max_length=...)` constraints.
-
-### 11. `move_stack` position parameter is ignored
-`PATCH /api/stacks/{id}/move` accepts `position` but always assigns `position=0`
-to all moved tasks. Relative ordering within the target column is not preserved
-when moving an entire stack via drag & drop.
+### ~~11. `move_stack` position ignored~~ ✅
+The endpoint always applied `position`; the board sent 0. Dropping a stack now computes its
+slot like a single card and renumbers the column.
 
 ### 12. Stack representative changes are not surfaced to the user
-When a task is ejected from a stack, the next task (new `stack_pos=0`) becomes
-the representative silently. There is no visual confirmation or choice offered
-to the user.
+When a task is ejected from a stack, the next task (new `stack_pos=0`) becomes the
+representative silently.
 
 ### 13. No offline / PWA support
-The app requires a live connection to the server. A service worker with cache-first
-strategy for the static assets would allow the UI to load offline.
+A service worker with a cache-first strategy for the page would let the UI load offline.
 
-### 14. Mobile drag & drop is unsupported
-The HTML5 Drag and Drop API does not fire on touch devices. Cards can be reordered
-and moved only via the edit modal on iPhone/iPad. Consider adding a touch-based
-drag library (e.g. SortableJS) for mobile support.
+### ~~14. Mobile drag & drop is unsupported~~ ✅ (worked around)
+Touch screens get always-visible card actions, a single tap to open, and a 📂 action that
+opens the column chooser; the table view's reorder handle also works by touch. True touch
+drag and drop on the board is still absent.
 
 ### 15. No multi-language support
-All UI strings are hardcoded in French. If internationalisation is ever needed,
-strings should be extracted to a `i18n` object.
+All UI strings are hardcoded in French (column names stay in English by choice).
+
+### 16. Table view on phones
+The table keeps a 900 px minimum width and scrolls horizontally; a stacked "list" layout
+would read better on a phone.
+
+### 17. Multi-user (GitHub #16)
+Accounts, rights and per-user data would touch authentication, access tokens, OAuth and the
+data model; to be scoped before starting.
 
 ---
+
+## ✅ Fixed in later sessions
+
+- Full-text search, keyboard shortcuts, checklists (edit, reorder, auto-comment), task
+  dependencies with cycle detection, JSON export/import, Perso/Pro workspaces, table view,
+  move-to-top, Claude connector (MCP + OAuth).
+- UX pass: phone layout and touch support, ⋯ header menu, tabbed autosaving task sheet,
+  fluid columns, clearer card cues, due-date quick filters, empty state, undo toasts,
+  in-app confirmations, keyboard and screen-reader support, dark theme.
+- Browser (Playwright) tests of the UI in `tests/ui/`.
 
 ## ✅ Fixed during initial development session
 

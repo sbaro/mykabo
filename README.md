@@ -148,6 +148,7 @@ All settings are passed as environment variables. Edit `compose.yml` to override
 | `REMEMBER_TTL_HOURS` | `720` | "Remember me" session lifetime (30 days) |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS whitelist |
 | `DB_PATH` | `/data/kanban.db` | Path to the SQLite database inside the container |
+| `COOKIE_SECURE` | *(auto)* | Mark the session cookie `Secure`; on by default when `MYKABO_PUBLIC_URL` is https |
 | `MYKABO_PUBLIC_URL` | *(derived)* | Public address announced to MCP clients (OAuth), if not derived correctly: `https://kanban.example.com` |
 
 Example `compose.yml` override:

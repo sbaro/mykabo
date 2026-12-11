@@ -725,7 +725,7 @@
     <div class="sheet-body">
       <section class="sheet-pane active" data-pane="details">
         <div class="form-group"><label for="f-title">Titre *</label><input id="f-title" placeholder="Titre de la tâche" maxlength="200" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"/></div>
-        <div class="form-group"><label for="f-desc">Description</label><textarea id="f-desc" placeholder="Description (optionnelle)"></textarea></div>
+        <div class="form-group"><label for="f-desc">Description</label><textarea id="f-desc" placeholder="Description (optionnelle)" maxlength="5000"></textarea></div>
         <div class="form-grid">
           <div class="form-group" id="col-field"><label for="f-col">Colonne</label>
             <select id="f-col">
@@ -771,7 +771,7 @@
           <h3>☑️ Checklist <span id="checklist-progress" style="font-weight:400;font-size:.8rem;color:var(--muted)"></span></h3>
           <div id="checklist-list"></div>
           <div class="checklist-add">
-            <input id="new-checklist-item" placeholder="Ajouter un élément…" onkeydown="if(event.key==='Enter')addChecklistItem()"/>
+            <input id="new-checklist-item" placeholder="Ajouter un élément…" maxlength="200" onkeydown="if(event.key==='Enter')addChecklistItem()"/>
             <button onclick="addChecklistItem()">+</button>
           </div>
         </div>
@@ -794,7 +794,7 @@
           <h3>💬 Commentaires</h3>
           <div id="comments-list"></div>
           <div class="comment-add">
-            <input id="new-comment" placeholder="Ajouter un commentaire…" onkeydown="if(event.key==='Enter')addComment()"/>
+            <input id="new-comment" placeholder="Ajouter un commentaire…" maxlength="2000" onkeydown="if(event.key==='Enter')addComment()"/>
             <button onclick="addComment()">Envoyer</button>
           </div>
         </div>
@@ -1928,11 +1928,28 @@ function setupColDrop(body,colId){
       await mergeStackOntoCard(wasStackDrop,sid); return;
     }
 
-    // Move whole stack
+    // Move whole stack: it lands where it was dropped, like a single card
     if(draggedStackId!==null){
       const sid=draggedStackId, prevCol=draggedFromCol; resetDragState();
+      const cards=[...body.querySelectorAll(".card:not(.dragging)")];
+      let insertBefore=null;
+      for(const card of cards){const rect=card.getBoundingClientRect();if(e.clientY<rect.top+rect.height/2){insertBefore=card;break;}}
+      // Column units in display order (a stack is one unit), the moved stack removed
+      const units=[];const seen=new Set();
+      for(const t of (tasks[colId]||[])){
+        if(t.stack_id===sid)continue;
+        if(!t.stack_id){units.push({ids:[t.id]});continue;}
+        if(seen.has(t.stack_id))continue; seen.add(t.stack_id);
+        units.push({sid:t.stack_id,ids:(tasks[colId]||[]).filter(x=>x.stack_id===t.stack_id).map(x=>x.id)});
+      }
+      const beforeId=insertBefore?parseInt(insertBefore.dataset.id):null;
+      let at=beforeId!==null?units.findIndex(u=>u.ids.includes(beforeId)):-1;
+      if(at<0)at=units.length;
+      units.splice(at,0,{sid,ids:[]});
       try{
-        const result=await api.patch(`/api/stacks/${sid}/move`,{column:colId,position:0});
+        const result=await api.patch(`/api/stacks/${sid}/move`,{column:colId,position:at});
+        // renumber the other units around it (same scheme as a single-card drop)
+        await Promise.all(units.flatMap((u,i)=>u.sid===sid?[]:u.sid?[api.patch(`/api/stacks/${u.sid}/move`,{position:i})]:u.ids.map(id=>api.patch(`/api/tasks/${id}`,{position:i}))));
         if(result.prev_cols&&result.new_col){
           if(result.new_col==="blocked"){
             // Collect tasks that were not already blocked

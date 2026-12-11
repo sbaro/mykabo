@@ -52,6 +52,7 @@ mykabot/
 | `SESSION_TTL_HOURS` | `24` | Session lifetime in hours (sans "Se souvenir de moi") |
 | `REMEMBER_TTL_HOURS` | `720` | Session lifetime en heures avec "Se souvenir de moi" (défaut 30 jours) |
 | `ALLOWED_ORIGINS` | `http://localhost:8000` | Comma-separated CORS origins |
+| `COOKIE_SECURE` | *(auto)* | Session cookie `Secure` flag; default: on when `MYKABO_PUBLIC_URL` is https |
 | `MYKABO_PUBLIC_URL` | *(derived)* | Public address announced to MCP clients (OAuth) |
 | `MYKABO_URL` / `MYKABO_TOKEN` | — | stdio MCP program only: app address and access token |
 
@@ -86,7 +87,7 @@ mykabot/
 See `doc/known_issues.md` for the full deferred list. Top priorities:
 
 1. ~~Add `passlib` to `requirements.txt`~~ ✅ Done.
-2. Add `secure=True` to the session cookie once HTTPS/reverse-proxy is configured.
+2. ~~Add `secure=True` to the session cookie~~ ✅ `COOKIE_SECURE` / https public URL.
 3. ~~Replace in-memory session dict with a persistent store~~ ✅ Done — sessions table in SQLite.
-4. Add a `GET /api/health` endpoint for the Docker healthcheck.
-5. Consider pagination for the archived tasks endpoint.
+4. ~~Add a health endpoint for the Docker healthcheck~~ ✅ `/api/version`.
+5. ~~Consider pagination for the archived tasks endpoint~~ ✅ `limit`/`offset`.

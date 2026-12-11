@@ -356,3 +356,50 @@ class TestAssistantHelpers:
         assert asst.parse_date("") == ""
         with pytest.raises(asst.AssistantError):
             asst.parse_date("demain")
+
+
+# ─── Tech-debt pass: API limits, cookie flag, stack moves ─────────────────────
+
+class TestApiLimits:
+    def test_title_and_description_length(self, user):
+        assert user.post("/api/tasks", json={"title": "x" * 201}).status_code == 422
+        assert user.post("/api/tasks", json={"title": ""}).status_code == 422
+        assert user.post("/api/tasks", json={"title": "ok", "description": "d" * 5001}).status_code == 422
+        t = user.post("/api/tasks", json={"title": "x" * 200, "description": "d" * 5000}).json()
+        assert user.patch(f"/api/tasks/{t['id']}", json={"title": "y" * 201}).status_code == 422
+
+    def test_comment_and_checklist_length(self, user):
+        t = user.post("/api/tasks", json={"title": "T"}).json()
+        assert user.post(f"/api/tasks/{t['id']}/comments", json={"content": "c" * 2001}).status_code == 422
+        assert user.post(f"/api/tasks/{t['id']}/comments", json={"content": ""}).status_code == 422
+        assert user.post(f"/api/tasks/{t['id']}/checklist", json={"text": "c" * 201}).status_code == 422
+
+    def test_category_too_long_keeps_its_400(self, user):
+        r = user.post("/api/categories", json={"name": "n" * 51})
+        assert r.status_code == 400 and "50" in r.json()["detail"]
+
+
+class TestSessionCookie:
+    def test_secure_flag_follows_config(self, app, monkeypatch):
+        c = TestClient(app)
+        r = c.post("/api/login", json={"username": "admin", "password": "changeme"})
+        assert ("Secure" in r.headers["set-cookie"]) is main.COOKIE_SECURE
+        monkeypatch.setattr(main, "COOKIE_SECURE", True)
+        r = TestClient(app).post("/api/login", json={"username": "admin", "password": "changeme"})
+        assert "Secure" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]
+
+
+class TestStackPosition:
+    def test_move_keeps_the_requested_position(self, user):
+        ids = [user.post("/api/tasks", json={"title": n, "column": "todo"}).json()["id"] for n in "ABC"]
+        sid = user.post("/api/stacks", json={"task_ids": ids[:2]}).json()["stack_id"]
+        user.patch(f"/api/stacks/{sid}/move", json={"column": "done", "position": 7})
+        moved = [t for t in user.get("/api/tasks").json()["done"]]
+        assert {t["position"] for t in moved} == {7} and {t["id"] for t in moved} == set(ids[:2])
+
+    def test_remove_from_stack_renumbers_without_tripping_the_unique_index(self, user):
+        ids = [user.post("/api/tasks", json={"title": n}).json()["id"] for n in "ABCD"]
+        sid = user.post("/api/stacks", json={"task_ids": ids}).json()["stack_id"]
+        assert user.delete(f"/api/stacks/{sid}/tasks/{ids[0]}").status_code == 200
+        rest = sorted((t["stack_pos"], t["id"]) for t in user.get("/api/tasks").json()["backlog"] if t.get("stack_id") == sid)
+        assert rest == [(0, ids[1]), (1, ids[2]), (2, ids[3])]
